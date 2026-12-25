@@ -54,6 +54,8 @@ Future<Uint8List> generateInvoicesBatchPdf({
 
   final doc = pw.Document(theme: theme);
   final orange = PdfColor.fromHex('#E67E22');
+  final headerOrange = PdfColor.fromHex('#C86414');
+  final headerBg = PdfColor.fromHex('#FBF1E8');
   final lineGray = PdfColor.fromHex('#E6E2DC');
 
   for (final inv in invoices) {
@@ -65,7 +67,7 @@ Future<Uint8List> generateInvoicesBatchPdf({
     doc.addPage(
       pw.Page(
         pageFormat: PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.fromLTRB(24, 30, 24, 30),
+        margin: const pw.EdgeInsets.fromLTRB(28, 32, 28, 32),
         textDirection: pw.TextDirection.rtl,
         build: (context) {
           return pw.Column(
@@ -89,7 +91,7 @@ Future<Uint8List> generateInvoicesBatchPdf({
                         color: PdfColors.black,
                       ),
                     ),
-                    pw.SizedBox(height: 2),
+                    pw.SizedBox(height: 3),
                     pw.Text(
                       r.name,
                       style: pw.TextStyle(
@@ -109,11 +111,76 @@ Future<Uint8List> generateInvoicesBatchPdf({
                 ),
               ),
               pw.SizedBox(height: 18),
-              _rtlRow(
+              pw.Row(
                 crossAxisAlignment: pw.CrossAxisAlignment.start,
                 children: [
                   pw.Expanded(
-                    flex: 4,
+                    flex: 5,
+                    child: pw.Row(
+                      crossAxisAlignment: pw.CrossAxisAlignment.start,
+                      children: [
+                        pw.Column(
+                          crossAxisAlignment: pw.CrossAxisAlignment.start,
+                          children: [
+                            pw.Text(
+                              '#${inv.orderNumber}',
+                              style: pw.TextStyle(
+                                fontSize: 10,
+                                fontWeight: pw.FontWeight.bold,
+                              ),
+                            ),
+                            pw.SizedBox(height: 3),
+                            pw.Text(
+                              dateStr,
+                              style: pw.TextStyle(
+                                fontSize: 9,
+                                color: PdfColors.grey800,
+                              ),
+                            ),
+                            pw.SizedBox(height: 3),
+                            pw.Text(
+                              'تم التوصيل',
+                              style: pw.TextStyle(
+                                fontSize: 9,
+                                color: PdfColors.grey800,
+                              ),
+                            ),
+                          ],
+                        ),
+                        pw.SizedBox(width: 10),
+                        pw.Column(
+                          crossAxisAlignment: pw.CrossAxisAlignment.end,
+                          children: [
+                            pw.Text(
+                              'رقم الطلب:',
+                              style: pw.TextStyle(
+                                fontSize: 9,
+                                color: PdfColors.grey700,
+                              ),
+                            ),
+                            pw.SizedBox(height: 3),
+                            pw.Text(
+                              'التاريخ:',
+                              style: pw.TextStyle(
+                                fontSize: 9,
+                                color: PdfColors.grey700,
+                              ),
+                            ),
+                            pw.SizedBox(height: 3),
+                            pw.Text(
+                              'الحالة:',
+                              style: pw.TextStyle(
+                                fontSize: 9,
+                                color: PdfColors.grey700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  pw.Expanded(
+                    flex: 5,
                     child: pw.Column(
                       crossAxisAlignment: pw.CrossAxisAlignment.end,
                       children: [
@@ -124,7 +191,7 @@ Future<Uint8List> generateInvoicesBatchPdf({
                             color: PdfColors.grey600,
                           ),
                         ),
-                        pw.SizedBox(height: 2),
+                        pw.SizedBox(height: 3),
                         pw.Text(
                           safeName,
                           style: pw.TextStyle(
@@ -132,6 +199,7 @@ Future<Uint8List> generateInvoicesBatchPdf({
                             fontWeight: pw.FontWeight.bold,
                           ),
                         ),
+                        pw.SizedBox(height: 2),
                         pw.Text(
                           safePhone,
                           style: pw.TextStyle(
@@ -142,90 +210,44 @@ Future<Uint8List> generateInvoicesBatchPdf({
                       ],
                     ),
                   ),
-                  pw.Expanded(
-                    flex: 3,
-                    child: pw.Column(
-                      crossAxisAlignment: pw.CrossAxisAlignment.end,
-                      children: [
-                        pw.Text(
-                          'رقم الطلب:',
-                          style: pw.TextStyle(
-                            fontSize: 9,
-                            color: PdfColors.grey700,
-                          ),
-                        ),
-                        pw.SizedBox(height: 2),
-                        pw.Text(
-                          'التاريخ:',
-                          style: pw.TextStyle(
-                            fontSize: 9,
-                            color: PdfColors.grey700,
-                          ),
-                        ),
-                        pw.SizedBox(height: 2),
-                        pw.Text(
-                          'الحالة:',
-                          style: pw.TextStyle(
-                            fontSize: 9,
-                            color: PdfColors.grey700,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  pw.Expanded(
-                    flex: 3,
-                    child: pw.Column(
-                      crossAxisAlignment: pw.CrossAxisAlignment.start,
-                      children: [
-                        pw.Text(
-                          '#${inv.orderNumber}',
-                          style: pw.TextStyle(
-                            fontSize: 10,
-                            fontWeight: pw.FontWeight.bold,
-                          ),
-                        ),
-                        pw.SizedBox(height: 2),
-                        pw.Text(
-                          dateStr,
-                          style: pw.TextStyle(
-                            fontSize: 9,
-                            color: PdfColors.grey700,
-                          ),
-                        ),
-                        pw.SizedBox(height: 2),
-                        pw.Text(
-                          'تم التوصيل',
-                          style: pw.TextStyle(
-                            fontSize: 9,
-                            color: PdfColors.grey700,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
                 ],
               ),
               pw.SizedBox(height: 18),
               pw.Table(
                 border: pw.TableBorder(
-                  top: pw.BorderSide(color: lineGray, width: 0.9),
-                  bottom: pw.BorderSide(color: lineGray, width: 0.9),
+                  bottom: pw.BorderSide(color: lineGray, width: 0.8),
                   horizontalInside: pw.BorderSide(color: lineGray, width: 0.7),
                 ),
                 columnWidths: {
-                  0: const pw.FlexColumnWidth(1.1),
-                  1: const pw.FlexColumnWidth(4.5),
+                  0: const pw.FlexColumnWidth(1.2),
+                  1: const pw.FlexColumnWidth(4.6),
                   2: const pw.FlexColumnWidth(1.4),
-                  3: const pw.FlexColumnWidth(1.3),
+                  3: const pw.FlexColumnWidth(1.4),
                 },
                 children: [
                   pw.TableRow(
+                    decoration: pw.BoxDecoration(color: headerBg),
                     children: [
-                      _headerCell('الكمية', align: pw.TextAlign.center),
-                      _headerCell('الصنف', align: pw.TextAlign.right),
-                      _headerCell('السعر', align: pw.TextAlign.left),
-                      _headerCell('المجموع', align: pw.TextAlign.left),
+                      _headerCell(
+                        'الكمية',
+                        align: pw.TextAlign.center,
+                        color: headerOrange,
+                      ),
+                      _headerCell(
+                        'الصنف',
+                        align: pw.TextAlign.right,
+                        color: headerOrange,
+                      ),
+                      _headerCell(
+                        'السعر',
+                        align: pw.TextAlign.right,
+                        color: headerOrange,
+                      ),
+                      _headerCell(
+                        'المجموع',
+                        align: pw.TextAlign.right,
+                        color: headerOrange,
+                      ),
                     ],
                   ),
                   ...inv.lines.map(
@@ -241,34 +263,34 @@ Future<Uint8List> generateInvoicesBatchPdf({
                         ),
                         _bodyCell(
                           line.price.toStringAsFixed(2),
-                          align: pw.TextAlign.left,
+                          align: pw.TextAlign.right,
                         ),
                         _bodyCell(
                           line.subtotal.toStringAsFixed(2),
-                          align: pw.TextAlign.left,
+                          align: pw.TextAlign.right,
                         ),
                       ],
                     ),
                   ),
                 ],
               ),
-              pw.SizedBox(height: 14),
+              pw.SizedBox(height: 16),
               pw.Align(
                 alignment: pw.Alignment.centerLeft,
                 child: pw.SizedBox(
-                  width: 245,
+                  width: 260,
                   child: pw.Column(
                     children: [
                       _totalRow(
                         'المجموع الفرعي:',
                         inv.subtotal.toStringAsFixed(2),
                       ),
-                      pw.SizedBox(height: 5),
+                      pw.SizedBox(height: 6),
                       _totalRow(
                         'تكلفة التوصيل:',
                         inv.deliveryFee.toStringAsFixed(2),
                       ),
-                      pw.SizedBox(height: 7),
+                      pw.SizedBox(height: 8),
                       pw.Container(
                         padding: const pw.EdgeInsets.only(top: 6),
                         decoration: pw.BoxDecoration(
@@ -283,12 +305,12 @@ Future<Uint8List> generateInvoicesBatchPdf({
                           'المجموع الكلي',
                           '${inv.total.toStringAsFixed(2)} د.ل',
                           bold: true,
-                          size: 12.5,
+                          size: 13,
                         ),
                       ),
-                      pw.SizedBox(height: 5),
+                      pw.SizedBox(height: 6),
                       _totalRow(
-                        'المدفوع نقداً',
+                        'المدفوع نقداً:',
                         inv.total.toStringAsFixed(2),
                         muted: true,
                       ),
@@ -338,28 +360,20 @@ Future<Uint8List> generateInvoicesBatchPdf({
   return doc.save();
 }
 
-pw.Widget _rtlRow({
-  required List<pw.Widget> children,
-  pw.MainAxisAlignment mainAxisAlignment = pw.MainAxisAlignment.start,
-  pw.CrossAxisAlignment crossAxisAlignment = pw.CrossAxisAlignment.center,
+pw.Widget _headerCell(
+  String text, {
+  required pw.TextAlign align,
+  required PdfColor color,
 }) {
-  return pw.Row(
-    mainAxisAlignment: mainAxisAlignment,
-    crossAxisAlignment: crossAxisAlignment,
-    children: children.reversed.toList(),
-  );
-}
-
-pw.Widget _headerCell(String text, {required pw.TextAlign align}) {
   return pw.Padding(
-    padding: const pw.EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+    padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 8),
     child: pw.Text(
       text,
       textAlign: align,
       style: pw.TextStyle(
         fontSize: 9.5,
         fontWeight: pw.FontWeight.bold,
-        color: PdfColor.fromHex('#C86414'),
+        color: color,
       ),
     ),
   );
@@ -367,7 +381,7 @@ pw.Widget _headerCell(String text, {required pw.TextAlign align}) {
 
 pw.Widget _bodyCell(String text, {required pw.TextAlign align}) {
   return pw.Padding(
-    padding: const pw.EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+    padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 9),
     child: pw.Text(
       text,
       textAlign: align,
@@ -387,7 +401,7 @@ pw.Widget _totalRow(
   double size = 9.5,
 }) {
   final color = muted ? PdfColors.grey700 : PdfColors.black;
-  return _rtlRow(
+  return pw.Row(
     mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
     children: [
       pw.Text(

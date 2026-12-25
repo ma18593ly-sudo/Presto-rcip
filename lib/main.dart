@@ -269,7 +269,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<ItemCategory>(
-                  initialValue: category,
+                  value: category,
                   decoration: const InputDecoration(labelText: 'التصنيف'),
                   items: ItemCategory.values
                       .map((c) =>
@@ -358,7 +358,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   },
                 ),
                 DropdownButtonFormField<int>(
-                  initialValue: pickedSlot,
+                  value: pickedSlot,
                   decoration: const InputDecoration(
                     labelText: 'الوردية في هذا اليوم',
                     border: OutlineInputBorder(),
@@ -419,7 +419,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 children: [
                   DropdownButtonFormField<int>(
                     isExpanded: true,
-                    initialValue: pickedRest,
+                    value: pickedRest,
                     decoration: const InputDecoration(
                       labelText: 'المطعم',
                       border: OutlineInputBorder(),
@@ -588,7 +588,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: DropdownButtonFormField<int>(
-                          initialValue: _selectedTeamIdx,
+                          value: _selectedTeamIdx,
                           decoration: const InputDecoration(
                             labelText: 'الفريق',
                             border: OutlineInputBorder(),
@@ -714,7 +714,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       SizedBox(
                         width: 82,
                         child: DropdownButtonFormField<int>(
-                          initialValue: _maxDistinctPerInvoice,
+                          value: _maxDistinctPerInvoice,
                           decoration: const InputDecoration(
                             labelText: 'تنوع',
                             border: OutlineInputBorder(),
@@ -899,7 +899,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       Expanded(
                         child: DropdownButtonFormField<int>(
                           isExpanded: true,
-                          initialValue: _manageRestaurantIdx,
+                          value: _manageRestaurantIdx,
                           decoration: const InputDecoration(
                               labelText: 'المطعم', border: OutlineInputBorder()),
                           items: List.generate(
@@ -987,154 +987,3 @@ class _HomeScreenState extends State<HomeScreen> {
             },
           ),
         ),
-      ],
-    );
-  }
-
-  Widget _buildScheduleTab() {
-    final team = _currentTeam;
-    final firstDay = DateTime(_year, _month, 1);
-    final daysInMonth = DateTime(_year, _month + 1, 0).day;
-    final leadingBlanks = firstDay.weekday % 7;
-    const weekDays = ['أحد', 'إثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'];
-
-    Color shiftColor(ShiftType t) {
-      switch (t) {
-        case ShiftType.day:
-          return const Color(0xFFF59E0B);
-        case ShiftType.night:
-          return const Color(0xFF4F46E5);
-        case ShiftType.rest:
-          return const Color(0xFF10B981);
-      }
-    }
-
-    return Padding(
-      padding: const EdgeInsets.all(12),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: SegmentedButton<int>(
-                  segments: List.generate(
-                    _teams.length,
-                    (i) => ButtonSegment(value: i, label: Text(_teams[i].name)),
-                  ),
-                  selected: {_selectedTeamIdx},
-                  onSelectionChanged: (s) {
-                    _selectedTeamIdx = s.first;
-                    _rebuildInvoices();
-                  },
-                ),
-              ),
-              IconButton(onPressed: _editTeamDialog, icon: const Icon(Icons.edit)),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              IconButton(
-                  onPressed: () => _changeMonth(-1),
-                  icon: const Icon(Icons.chevron_right)),
-              Expanded(
-                child: Center(
-                  child: Text('$_month / $_year — ${team.name}',
-                      style: const TextStyle(
-                          fontWeight: FontWeight.bold, fontSize: 16)),
-                ),
-              ),
-              IconButton(
-                  onPressed: () => _changeMonth(1),
-                  icon: const Icon(Icons.chevron_left)),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Row(
-            children: weekDays
-                .map((d) => Expanded(
-                    child: Center(
-                        child: Text(d,
-                            style:
-                                const TextStyle(fontWeight: FontWeight.bold)))))
-                .toList(),
-          ),
-          const SizedBox(height: 6),
-          Expanded(
-            child: GridView.builder(
-              itemCount: leadingBlanks + daysInMonth,
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 7,
-                mainAxisSpacing: 6,
-                crossAxisSpacing: 6,
-                childAspectRatio: 0.9,
-              ),
-              itemBuilder: (_, idx) {
-                if (idx < leadingBlanks) return const SizedBox();
-                final day = idx - leadingBlanks + 1;
-                final dt = DateTime(_year, _month, day);
-                final shift = RotationService.shiftForDate(
-                  dt,
-                  anchorDate: team.anchorDate,
-                  anchorSlot: team.anchorSlot,
-                );
-                final c = shiftColor(shift);
-                return Container(
-                  decoration: BoxDecoration(
-                    color: c.withOpacity(0.14),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: c.withOpacity(0.5)),
-                  ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text('$day',
-                          style: const TextStyle(fontWeight: FontWeight.bold)),
-                      Text(RotationService.shiftLabel(shift),
-                          style: TextStyle(fontSize: 11, color: c)),
-                    ],
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final titles = ['فواتير الليل', 'الاستثنائي', 'المطاعم والأصناف', 'الجدول'];
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(titles[_tabIndex]),
-        backgroundColor: const Color(0xFFE67E22),
-        foregroundColor: Colors.white,
-        actions: [
-          if (_tabIndex == 0)
-            IconButton(
-                onPressed: _rebuildInvoices, icon: const Icon(Icons.refresh)),
-        ],
-      ),
-      body: _tabIndex == 0
-          ? _buildInvoicesTab()
-          : _tabIndex == 1
-              ? _buildExtraTab()
-              : (_tabIndex == 2 ? _buildRestaurantsTab() : _buildScheduleTab()),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tabIndex,
-        onDestinationSelected: (i) => setState(() => _tabIndex = i),
-        destinations: const [
-          NavigationDestination(
-              icon: Icon(Icons.receipt_long), label: 'الفواتير'),
-          NavigationDestination(icon: Icon(Icons.bolt), label: 'الاستثنائي'),
-          NavigationDestination(
-              icon: Icon(Icons.restaurant_menu), label: 'الأصناف'),
-          NavigationDestination(
-              icon: Icon(Icons.calendar_month), label: 'الجدول'),
-        ],
-      ),
-    );
-  }
-}

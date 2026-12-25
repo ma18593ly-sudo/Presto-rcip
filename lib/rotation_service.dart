@@ -5,7 +5,7 @@ enum ShiftType { day, night, rest }
 
 class RotationService {
   static final DateTime defaultAnchorDate = DateTime(2026, 12, 1);
-  static const int defaultAnchorSlot = 0; // نهار 1
+  static const int defaultAnchorSlot = 0;
 
   static const List<String> slotLabels = [
     'نهار 1',

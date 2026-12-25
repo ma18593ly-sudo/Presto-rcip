@@ -111,104 +111,113 @@ Future<Uint8List> generateInvoicesBatchPdf({
                 ),
               ),
               pw.SizedBox(height: 18),
-              pw.Row(
-                crossAxisAlignment: pw.CrossAxisAlignment.start,
+              pw.Table(
+                columnWidths: {
+                  0: const pw.FlexColumnWidth(5),
+                  1: const pw.FlexColumnWidth(5),
+                },
                 children: [
-                  pw.Expanded(
-                    flex: 5,
-                    child: pw.Row(
-                      crossAxisAlignment: pw.CrossAxisAlignment.start,
-                      children: [
-                        pw.Column(
+                  pw.TableRow(
+                    verticalAlignment: pw.TableCellVerticalAlignment.top,
+                    children: [
+                      pw.Padding(
+                        padding: const pw.EdgeInsets.only(right: 12),
+                        child: pw.Row(
+                          mainAxisAlignment: pw.MainAxisAlignment.start,
                           crossAxisAlignment: pw.CrossAxisAlignment.start,
                           children: [
-                            pw.Text(
-                              '#${inv.orderNumber}',
-                              style: pw.TextStyle(
-                                fontSize: 10,
-                                fontWeight: pw.FontWeight.bold,
-                              ),
+                            pw.Column(
+                              crossAxisAlignment: pw.CrossAxisAlignment.start,
+                              children: [
+                                pw.Text(
+                                  '#${inv.orderNumber}',
+                                  style: pw.TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: pw.FontWeight.bold,
+                                  ),
+                                ),
+                                pw.SizedBox(height: 3),
+                                pw.Text(
+                                  dateStr,
+                                  style: pw.TextStyle(
+                                    fontSize: 9,
+                                    color: PdfColors.grey800,
+                                  ),
+                                ),
+                                pw.SizedBox(height: 3),
+                                pw.Text(
+                                  'تم التوصيل',
+                                  style: pw.TextStyle(
+                                    fontSize: 9,
+                                    color: PdfColors.grey800,
+                                  ),
+                                ),
+                              ],
                             ),
-                            pw.SizedBox(height: 3),
-                            pw.Text(
-                              dateStr,
-                              style: pw.TextStyle(
-                                fontSize: 9,
-                                color: PdfColors.grey800,
-                              ),
-                            ),
-                            pw.SizedBox(height: 3),
-                            pw.Text(
-                              'تم التوصيل',
-                              style: pw.TextStyle(
-                                fontSize: 9,
-                                color: PdfColors.grey800,
-                              ),
+                            pw.SizedBox(width: 10),
+                            pw.Column(
+                              crossAxisAlignment: pw.CrossAxisAlignment.end,
+                              children: [
+                                pw.Text(
+                                  'رقم الطلب:',
+                                  style: pw.TextStyle(
+                                    fontSize: 9,
+                                    color: PdfColors.grey700,
+                                  ),
+                                ),
+                                pw.SizedBox(height: 3),
+                                pw.Text(
+                                  'التاريخ:',
+                                  style: pw.TextStyle(
+                                    fontSize: 9,
+                                    color: PdfColors.grey700,
+                                  ),
+                                ),
+                                pw.SizedBox(height: 3),
+                                pw.Text(
+                                  'الحالة:',
+                                  style: pw.TextStyle(
+                                    fontSize: 9,
+                                    color: PdfColors.grey700,
+                                  ),
+                                ),
+                              ],
                             ),
                           ],
                         ),
-                        pw.SizedBox(width: 10),
-                        pw.Column(
-                          crossAxisAlignment: pw.CrossAxisAlignment.end,
-                          children: [
-                            pw.Text(
-                              'رقم الطلب:',
-                              style: pw.TextStyle(
-                                fontSize: 9,
-                                color: PdfColors.grey700,
-                              ),
+                      ),
+                      pw.Column(
+                        crossAxisAlignment: pw.CrossAxisAlignment.end,
+                        children: [
+                          pw.Text(
+                            'تفاصيل العميل',
+                            textAlign: pw.TextAlign.right,
+                            style: pw.TextStyle(
+                              fontSize: 8.5,
+                              color: PdfColors.grey600,
                             ),
-                            pw.SizedBox(height: 3),
-                            pw.Text(
-                              'التاريخ:',
-                              style: pw.TextStyle(
-                                fontSize: 9,
-                                color: PdfColors.grey700,
-                              ),
+                          ),
+                          pw.SizedBox(height: 3),
+                          pw.Text(
+                            safeName,
+                            textAlign: pw.TextAlign.right,
+                            style: pw.TextStyle(
+                              fontSize: 10,
+                              fontWeight: pw.FontWeight.bold,
                             ),
-                            pw.SizedBox(height: 3),
-                            pw.Text(
-                              'الحالة:',
-                              style: pw.TextStyle(
-                                fontSize: 9,
-                                color: PdfColors.grey700,
-                              ),
+                          ),
+                          pw.SizedBox(height: 2),
+                          pw.Text(
+                            safePhone,
+                            textAlign: pw.TextAlign.right,
+                            style: pw.TextStyle(
+                              fontSize: 9,
+                              color: PdfColors.grey800,
                             ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  pw.Expanded(
-                    flex: 5,
-                    child: pw.Column(
-                      crossAxisAlignment: pw.CrossAxisAlignment.end,
-                      children: [
-                        pw.Text(
-                          'تفاصيل العميل',
-                          style: pw.TextStyle(
-                            fontSize: 8.5,
-                            color: PdfColors.grey600,
                           ),
-                        ),
-                        pw.SizedBox(height: 3),
-                        pw.Text(
-                          safeName,
-                          style: pw.TextStyle(
-                            fontSize: 10,
-                            fontWeight: pw.FontWeight.bold,
-                          ),
-                        ),
-                        pw.SizedBox(height: 2),
-                        pw.Text(
-                          safePhone,
-                          style: pw.TextStyle(
-                            fontSize: 9,
-                            color: PdfColors.grey800,
-                          ),
-                        ),
-                      ],
-                    ),
+                        ],
+                      ),
+                    ],
                   ),
                 ],
               ),

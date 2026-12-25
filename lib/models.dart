@@ -139,4 +139,32 @@ final List<RestaurantProfile> defaultRestaurants = [
       MenuItem(name: 'برجر فرن دجاج - دبل', price: 26.0, category: ItemCategory.burger),
       MenuItem(name: 'ليباني اسكالوب', price: 29.0, category: ItemCategory.meal),
       MenuItem(name: 'ليباني دجاج', price: 29.0, category: ItemCategory.meal),
-      MenuItem(name: 'كالزوني دجاج', price: 27.
+      MenuItem(name: 'كالزوني دجاج', price: 27.0, category: ItemCategory.meal),
+      MenuItem(name: 'باقيت كبدة', price: 32.0, category: ItemCategory.sandwich),
+      MenuItem(name: 'مقلوبة كبدة', price: 29.0, category: ItemCategory.meal),
+    ],
+  ),
+  RestaurantProfile(
+    receiptTitle: 'إيصال طلب بريستو',
+    name: 'لوس اندلس - السراج',
+    address: 'السراج - طرابلس',
+    menu: [
+      MenuItem(name: 'كاليفورنيا برجر', price: 20.0, category: ItemCategory.burger),
+      MenuItem(name: 'برجر سلوبي جو مفروم لحم بالجبنة', price: 19.0, category: ItemCategory.burger),
+      MenuItem(name: 'برجر تشكن اريبيا', price: 15.0, category: ItemCategory.burger),
+      MenuItem(name: 'برجر تشكن اريبيا بالجبنة', price: 16.0, category: ItemCategory.burger),
+      MenuItem(name: 'برجر تشيزي نقي', price: 20.0, category: ItemCategory.burger),
+      MenuItem(name: 'تريبوليتانيا برجر - دبل', price: 32.0, category: ItemCategory.burger),
+      MenuItem(name: 'برجر سلوبي جو مفروم لحم بالبيض والجبنة', price: 20.0, category: ItemCategory.burger),
+      MenuItem(name: 'برجر اورجينال تشيز', price: 20.0, category: ItemCategory.burger),
+      MenuItem(name: 'برجر اورجينال تشيز - دبل', price: 30.0, category: ItemCategory.burger),
+    ],
+  ),
+  RestaurantProfile(
+    receiptTitle: 'إيصال طلب بريستو',
+    name: 'مطبخ بريمو - السراج',
+    address: 'السراج - طرابلس',
+    menu: [
+      MenuItem(name: 'وجبة كسكسي مسقي لحم قعود', price: 40.0, category: ItemCategory.meal),
+      MenuItem(name: 'وجبة رشدة مسقية دجاج', price: 30.0, category: ItemCategory.meal),
+      MenuItem(name: '

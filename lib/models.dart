@@ -168,7 +168,7 @@ final List<RestaurantProfile> defaultRestaurants = [
       MenuItem(name: 'وجبة كسكسي مسقي لحم قعود', price: 40.0, category: ItemCategory.meal),
       MenuItem(name: 'وجبة رشدة مسقية دجاج', price: 30.0, category: ItemCategory.meal),
       MenuItem(name: 'وجبة ارز بالخلطه دجاج', price: 35.0, category: ItemCategory.meal),
-            MenuItem(name: 'وجبة فتات دجاج', price: 30.0, category: ItemCategory.meal),
+      MenuItem(name: 'وجبة فتات دجاج', price: 30.0, category: ItemCategory.meal),
       MenuItem(name: 'وجبة فتات لحم قعود', price: 40.0, category: ItemCategory.meal),
       MenuItem(name: 'وجبة رشدة مسقية لحم قعود', price: 40.0, category: ItemCategory.meal),
       MenuItem(name: 'وجبة ارز مسقي لحم قعود', price: 40.0, category: ItemCategory.meal),
@@ -179,5 +179,8 @@ final List<RestaurantProfile> defaultRestaurants = [
       MenuItem(name: 'قعد ارز مسقي', price: 60.0, category: ItemCategory.meal),
       MenuItem(name: 'وجبة ارز بالخلطة', price: 21.0, category: ItemCategory.meal),
       MenuItem(name: 'وجبة رشدة مسقية لحم خروف', price: 50.0, category: ItemCategory.meal),
+    ],
+  ),
+
 
 

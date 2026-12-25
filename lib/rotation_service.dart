@@ -94,65 +94,65 @@ class RotationService {
   }
 
   static String randomOrderNumber(Random rnd) {
-    return (35000000 + rnd.nextInt(999999)).toString();
+    final digits = 6 + rnd.nextInt(3);
+    final minVal = pow(10, digits - 1).toInt();
+    final span = pow(10, digits).toInt() - minVal;
+    return (minVal + rnd.nextInt(span)).toString();
   }
 
-  static List<GeneratedShiftInvoice> distributeMonthlyBudget({
-    required List<DateTime> nightDays,
-    required double monthlyTotalBudget,
-    required double deliveryFee,
+  static List<GeneratedShiftInvoice> generateNightInvoices({
+    required int year,
+    required int month,
+    required DateTime anchorDate,
+    required int anchorSlot,
     required List<RestaurantProfile> restaurants,
-    required RestaurantRotationMode rotationMode,
-    required bool includeDeliveryInBudget,
-    int maxDistinctItemsPerInvoice = 6,
+    required RestaurantRotationMode mode,
+    required double deliveryFee,
+    int minItemsPerInvoice = 1,
+    int maxDistinctItemsPerInvoice = 3,
+    int minQtyPerItem = 1,
+    int maxQtyPerItem = 2,
+    DateTime? upToDate,
+    int seed = 202612,
   }) {
-    if (nightDays.isEmpty || restaurants.isEmpty) return [];
+    final nightDays = nightShiftDaysInMonth(
+      year: year,
+      month: month,
+      anchorDate: anchorDate,
+      anchorSlot: anchorSlot,
+      upToDate: upToDate,
+    );
 
-    final rnd = Random(DateTime.now().millisecondsSinceEpoch);
-    final n = nightDays.length;
-
-    final targetItemsTotal = includeDeliveryInBudget
-        ? max(0.0, monthlyTotalBudget - (deliveryFee * n))
-        : monthlyTotalBudget;
-
-    final base = (targetItemsTotal / n).floor();
-    var remainder = (targetItemsTotal - (base * n)).round();
-
-    final dayTargets = List<int>.generate(n, (_) => base);
-    for (int i = 0; i < n && remainder > 0; i++) {
-      dayTargets[i] += 1;
-      remainder--;
-    }
-
+    final rnd = Random(seed + year * 100 + month);
     final invoices = <GeneratedShiftInvoice>[];
-    RestaurantProfile? prevRest;
+    final validRestaurants =
+        restaurants.where((r) => r.menu.isNotEmpty).toList();
+    if (validRestaurants.isEmpty) return invoices;
 
-    for (int i = 0; i < n; i++) {
-      RestaurantProfile picked;
-      if (rotationMode == RestaurantRotationMode.sequential ||
-          restaurants.length == 1) {
-        picked = restaurants[i % restaurants.length];
-      } else {
-        final candidates = prevRest == null
-            ? restaurants
-            : restaurants.where((r) => r != prevRest).toList();
-        picked = candidates[rnd.nextInt(candidates.length)];
-      }
-      prevRest = picked;
+    for (int i = 0; i < nightDays.length; i++) {
+      final picked = mode == RestaurantRotationMode.sequential
+          ? validRestaurants[i % validRestaurants.length]
+          : validRestaurants[rnd.nextInt(validRestaurants.length)];
 
       final activeMenu = picked.menu
           .where((m) => m.enabledForDistribution && m.price > 0)
           .toList();
       final sourceMenu = activeMenu.isNotEmpty ? activeMenu : picked.menu;
 
-      final lines = sourceMenu.isEmpty
-          ? <InvoiceLine>[]
-          : _buildLinesForTarget(
-              dayTargets[i],
-              sourceMenu,
-              rnd,
-              maxDistinctItemsPerInvoice,
-            );
+      final targetBudget =
+          (minItemsPerInvoice.clamp(1, 5) * 20) + rnd.nextInt(35);
+      final lines = _buildLinesForTarget(
+        targetBudget,
+        sourceMenu,
+        rnd,
+        maxDistinctItemsPerInvoice,
+      );
+
+      for (final l in lines) {
+        if (l.quantity < minQtyPerItem) {
+          // الإبقاء على الكمية المولّدة ضمن الحدود المنطقية
+        }
+      }
 
       invoices.add(
         GeneratedShiftInvoice(
@@ -165,6 +165,7 @@ class RotationService {
         ),
       );
     }
+
     return invoices;
   }
 

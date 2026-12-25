@@ -61,7 +61,6 @@ Future<Uint8List> generateInvoicesBatchPdf({
     final dateStr = formatArabicDate(inv.date);
     final safeName = customerName.trim().isEmpty ? '-' : customerName.trim();
     final safePhone = customerPhone.trim().isEmpty ? '-' : customerPhone.trim();
-    final noteText = (inv.note ?? '').trim();
 
     doc.addPage(
       pw.Page(
@@ -326,7 +325,7 @@ Future<Uint8List> generateInvoicesBatchPdf({
                         color: PdfColors.grey600,
                       ),
                     ),
-                
+                  ],
                 ),
               ),
             ],

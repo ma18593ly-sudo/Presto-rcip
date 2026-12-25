@@ -140,8 +140,9 @@ class RotationService {
       }
       prevRest = picked;
 
-      final activeMenu =
-          picked.menu.where((m) => m.enabledForDistribution && m.price > 0).toList();
+      final activeMenu = picked.menu
+          .where((m) => m.enabledForDistribution && m.price > 0)
+          .toList();
       final sourceMenu = activeMenu.isNotEmpty ? activeMenu : picked.menu;
 
       final lines = sourceMenu.isEmpty

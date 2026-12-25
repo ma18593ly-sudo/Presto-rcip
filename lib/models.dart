@@ -65,6 +65,8 @@ class GeneratedShiftInvoice {
   final String timeText;
   final double deliveryFee;
   final List<InvoiceLine> lines;
+  final bool isExtra;
+  final String? note;
 
   GeneratedShiftInvoice({
     required this.date,
@@ -72,6 +74,8 @@ class GeneratedShiftInvoice {
     required this.timeText,
     required this.deliveryFee,
     required this.lines,
+    this.isExtra = false,
+    this.note,
   });
 
   double get subtotal => lines.fold(0, (s, l) => s + l.subtotal);

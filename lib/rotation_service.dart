@@ -4,28 +4,68 @@ import 'models.dart';
 enum ShiftType { day, night, rest }
 
 class RotationService {
-  static ShiftType shiftForDate(DateTime date, DateTime anchorDate, int anchorOffset) {
-    final d = DateTime(date.year, date.month, date.day);
-    final a = DateTime(anchorDate.year, anchorDate.month, anchorDate.day);
-    final diff = d.difference(a).inDays;
-    final slot = ((diff + anchorOffset) % 6 + 6) % 6;
+  static final DateTime defaultAnchorDate = DateTime(2026, 12, 1);
+  static const int defaultAnchorSlot = 0; // نهار 1
 
-    if (slot == 0 || slot == 1) return ShiftType.day;
-    if (slot == 2 || slot == 3) return ShiftType.night;
+  static const List<String> slotLabels = [
+    'نهار 1',
+    'نهار 2',
+    'ليل 1',
+    'ليل 2',
+    'راحة 1',
+    'راحة 2',
+  ];
+
+  static DateTime dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
+
+  static int diffDays(DateTime date, DateTime anchor) {
+    final d = dateOnly(date);
+    final a = dateOnly(anchor);
+    return (d.millisecondsSinceEpoch - a.millisecondsSinceEpoch) ~/
+        Duration.millisecondsPerDay;
+  }
+
+  static ShiftType shiftForSlot(int slot) {
+    final s = ((slot % 6) + 6) % 6;
+    if (s == 0 || s == 1) return ShiftType.day;
+    if (s == 2 || s == 3) return ShiftType.night;
     return ShiftType.rest;
+  }
+
+  static ShiftType shiftForDate(
+    DateTime date, {
+    DateTime? anchorDate,
+    int? anchorSlot,
+  }) {
+    final a = anchorDate ?? defaultAnchorDate;
+    final base = anchorSlot ?? defaultAnchorSlot;
+    final slot = ((base + diffDays(date, a)) % 6 + 6) % 6;
+    return shiftForSlot(slot);
+  }
+
+  static String shiftLabel(ShiftType type) {
+    switch (type) {
+      case ShiftType.day:
+        return 'نهار';
+      case ShiftType.night:
+        return 'ليل';
+      case ShiftType.rest:
+        return 'راحة';
+    }
   }
 
   static List<DateTime> nightShiftDaysInMonth({
     required int year,
     required int month,
     required DateTime anchorDate,
-    required int anchorOffset,
+    required int anchorSlot,
   }) {
     final daysInMonth = DateTime(year, month + 1, 0).day;
     final result = <DateTime>[];
     for (int day = 1; day <= daysInMonth; day++) {
       final dt = DateTime(year, month, day);
-      if (shiftForDate(dt, anchorDate, anchorOffset) == ShiftType.night) {
+      if (shiftForDate(dt, anchorDate: anchorDate, anchorSlot: anchorSlot) ==
+          ShiftType.night) {
         result.add(dt);
       }
     }
@@ -34,6 +74,13 @@ class RotationService {
 
   static String randomNightTime(Random rnd) {
     final hours = [20, 21, 22, 23, 0, 1, 2];
+    final h = hours[rnd.nextInt(hours.length)];
+    final m = rnd.nextInt(60);
+    return '${h.toString().padLeft(2, '0')}:${m.toString().padLeft(2, '0')}';
+  }
+
+  static String randomDayTime(Random rnd) {
+    final hours = [9, 10, 11, 12, 13, 14, 15, 16, 17, 18];
     final h = hours[rnd.nextInt(hours.length)];
     final m = rnd.nextInt(60);
     return '${h.toString().padLeft(2, '0')}:${m.toString().padLeft(2, '0')}';
@@ -51,7 +98,8 @@ class RotationService {
     required bool includeDeliveryInBudget,
     int maxDistinctItemsPerInvoice = 6,
   }) {
-    final activeMenu = menu.where((m) => m.enabledForDistribution && m.price > 0).toList();
+    final activeMenu =
+        menu.where((m) => m.enabledForDistribution && m.price > 0).toList();
     if (nightDays.isEmpty || activeMenu.isEmpty) return [];
 
     final rnd = Random(DateTime.now().millisecondsSinceEpoch);
@@ -72,8 +120,12 @@ class RotationService {
 
     final invoices = <GeneratedShiftInvoice>[];
     for (int i = 0; i < n; i++) {
-      final target = dayTargets[i];
-      final lines = _buildLinesForTarget(target, activeMenu, rnd, maxDistinctItemsPerInvoice);
+      final lines = _buildLinesForTarget(
+        dayTargets[i],
+        activeMenu,
+        rnd,
+        maxDistinctItemsPerInvoice,
+      );
       invoices.add(
         GeneratedShiftInvoice(
           date: nightDays[i],
@@ -85,6 +137,40 @@ class RotationService {
       );
     }
     return invoices;
+  }
+
+  static GeneratedShiftInvoice buildExtraInvoice({
+    required DateTime date,
+    required double targetItemsBudget,
+    required double deliveryFee,
+    required List<MenuItem> menu,
+    required bool isDayShift,
+    int maxDistinctItems = 5,
+    String? note,
+  }) {
+    final activeMenu =
+        menu.where((m) => m.enabledForDistribution && m.price > 0).toList();
+    final sourceMenu = activeMenu.isNotEmpty ? activeMenu : menu;
+    final rnd = Random(DateTime.now().microsecondsSinceEpoch);
+
+    final lines = sourceMenu.isEmpty
+        ? <InvoiceLine>[]
+        : _buildLinesForTarget(
+            max(0, targetItemsBudget.round()),
+            sourceMenu,
+            rnd,
+            maxDistinctItems,
+          );
+
+    return GeneratedShiftInvoice(
+      date: dateOnly(date),
+      orderNumber: randomOrderNumber(rnd),
+      timeText: isDayShift ? randomDayTime(rnd) : randomNightTime(rnd),
+      deliveryFee: deliveryFee,
+      lines: lines,
+      isExtra: true,
+      note: note ?? (isDayShift ? 'استثنائي - نهار' : 'استثنائي - ليل'),
+    );
   }
 
   static List<InvoiceLine> _buildLinesForTarget(
@@ -111,7 +197,8 @@ class RotationService {
     while (current < target && guard < 300) {
       guard++;
       final diff = target - current;
-      final candidates = menu.where((m) => max(1, m.price.round()) <= diff).toList();
+      final candidates =
+          menu.where((m) => max(1, m.price.round()) <= diff).toList();
       if (candidates.isEmpty) break;
       final pick = candidates[rnd.nextInt(candidates.length)];
       counts[pick.name] = (counts[pick.name] ?? 0) + 1;

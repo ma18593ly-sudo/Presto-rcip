@@ -338,8 +338,8 @@ Future<Uint8List> generateInvoicesBatchPdf({
   return doc.save();
 }
 
-pw.Widget _rtlRow(
-  List<pw.Widget> children, {
+pw.Widget _rtlRow({
+  required List<pw.Widget> children,
   pw.MainAxisAlignment mainAxisAlignment = pw.MainAxisAlignment.start,
   pw.CrossAxisAlignment crossAxisAlignment = pw.CrossAxisAlignment.center,
 }) {

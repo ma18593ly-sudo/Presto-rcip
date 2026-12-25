@@ -109,35 +109,34 @@ Future<Uint8List> generateInvoicesBatchPdf({
                 ),
               ),
               pw.SizedBox(height: 18),
-              pw.Row(
+              _rtlRow(
                 crossAxisAlignment: pw.CrossAxisAlignment.start,
                 children: [
                   pw.Expanded(
-                    flex: 3,
+                    flex: 4,
                     child: pw.Column(
-                      crossAxisAlignment: pw.CrossAxisAlignment.start,
+                      crossAxisAlignment: pw.CrossAxisAlignment.end,
                       children: [
                         pw.Text(
-                          '#${inv.orderNumber}',
+                          'تفاصيل العميل',
+                          style: pw.TextStyle(
+                            fontSize: 8.5,
+                            color: PdfColors.grey600,
+                          ),
+                        ),
+                        pw.SizedBox(height: 2),
+                        pw.Text(
+                          safeName,
                           style: pw.TextStyle(
                             fontSize: 10,
                             fontWeight: pw.FontWeight.bold,
                           ),
                         ),
-                        pw.SizedBox(height: 2),
                         pw.Text(
-                          dateStr,
+                          safePhone,
                           style: pw.TextStyle(
                             fontSize: 9,
-                            color: PdfColors.grey700,
-                          ),
-                        ),
-                        pw.SizedBox(height: 2),
-                        pw.Text(
-                          'تم التوصيل',
-                          style: pw.TextStyle(
-                            fontSize: 9,
-                            color: PdfColors.grey700,
+                            color: PdfColors.grey800,
                           ),
                         ),
                       ],
@@ -175,30 +174,31 @@ Future<Uint8List> generateInvoicesBatchPdf({
                     ),
                   ),
                   pw.Expanded(
-                    flex: 4,
+                    flex: 3,
                     child: pw.Column(
-                      crossAxisAlignment: pw.CrossAxisAlignment.end,
+                      crossAxisAlignment: pw.CrossAxisAlignment.start,
                       children: [
                         pw.Text(
-                          'تفاصيل العميل',
-                          style: pw.TextStyle(
-                            fontSize: 8.5,
-                            color: PdfColors.grey600,
-                          ),
-                        ),
-                        pw.SizedBox(height: 2),
-                        pw.Text(
-                          safeName,
+                          '#${inv.orderNumber}',
                           style: pw.TextStyle(
                             fontSize: 10,
                             fontWeight: pw.FontWeight.bold,
                           ),
                         ),
+                        pw.SizedBox(height: 2),
                         pw.Text(
-                          safePhone,
+                          dateStr,
                           style: pw.TextStyle(
                             fontSize: 9,
-                            color: PdfColors.grey800,
+                            color: PdfColors.grey700,
+                          ),
+                        ),
+                        pw.SizedBox(height: 2),
+                        pw.Text(
+                          'تم التوصيل',
+                          style: pw.TextStyle(
+                            fontSize: 9,
+                            color: PdfColors.grey700,
                           ),
                         ),
                       ],
@@ -214,38 +214,38 @@ Future<Uint8List> generateInvoicesBatchPdf({
                   horizontalInside: pw.BorderSide(color: lineGray, width: 0.7),
                 ),
                 columnWidths: {
-                  0: const pw.FlexColumnWidth(1.3),
-                  1: const pw.FlexColumnWidth(1.4),
-                  2: const pw.FlexColumnWidth(4.5),
-                  3: const pw.FlexColumnWidth(1.1),
+                  0: const pw.FlexColumnWidth(1.1),
+                  1: const pw.FlexColumnWidth(4.5),
+                  2: const pw.FlexColumnWidth(1.4),
+                  3: const pw.FlexColumnWidth(1.3),
                 },
                 children: [
                   pw.TableRow(
                     children: [
-                      _headerCell('المجموع', align: pw.TextAlign.left),
-                      _headerCell('السعر', align: pw.TextAlign.left),
-                      _headerCell('الصنف', align: pw.TextAlign.right),
                       _headerCell('الكمية', align: pw.TextAlign.center),
+                      _headerCell('الصنف', align: pw.TextAlign.right),
+                      _headerCell('السعر', align: pw.TextAlign.left),
+                      _headerCell('المجموع', align: pw.TextAlign.left),
                     ],
                   ),
                   ...inv.lines.map(
                     (line) => pw.TableRow(
                       children: [
                         _bodyCell(
-                          line.subtotal.toStringAsFixed(2),
-                          align: pw.TextAlign.left,
-                        ),
-                        _bodyCell(
-                          line.price.toStringAsFixed(2),
-                          align: pw.TextAlign.left,
+                          '${line.quantity}',
+                          align: pw.TextAlign.center,
                         ),
                         _bodyCell(
                           line.name,
                           align: pw.TextAlign.right,
                         ),
                         _bodyCell(
-                          '${line.quantity}',
-                          align: pw.TextAlign.center,
+                          line.price.toStringAsFixed(2),
+                          align: pw.TextAlign.left,
+                        ),
+                        _bodyCell(
+                          line.subtotal.toStringAsFixed(2),
+                          align: pw.TextAlign.left,
                         ),
                       ],
                     ),
@@ -298,7 +298,7 @@ Future<Uint8List> generateInvoicesBatchPdf({
               ),
               pw.SizedBox(height: 36),
               pw.Align(
-                alignment: pw.Alignment.centerLeft,
+                alignment: pw.Alignment.centerRight,
                 child: pw.Column(
                   crossAxisAlignment: pw.CrossAxisAlignment.end,
                   children: [
@@ -338,6 +338,18 @@ Future<Uint8List> generateInvoicesBatchPdf({
   return doc.save();
 }
 
+pw.Widget _rtlRow(
+  List<pw.Widget> children, {
+  pw.MainAxisAlignment mainAxisAlignment = pw.MainAxisAlignment.start,
+  pw.CrossAxisAlignment crossAxisAlignment = pw.CrossAxisAlignment.center,
+}) {
+  return pw.Row(
+    mainAxisAlignment: mainAxisAlignment,
+    crossAxisAlignment: crossAxisAlignment,
+    children: children.reversed.toList(),
+  );
+}
+
 pw.Widget _headerCell(String text, {required pw.TextAlign align}) {
   return pw.Padding(
     padding: const pw.EdgeInsets.symmetric(horizontal: 4, vertical: 8),
@@ -375,7 +387,7 @@ pw.Widget _totalRow(
   double size = 9.5,
 }) {
   final color = muted ? PdfColors.grey700 : PdfColors.black;
-  return pw.Row(
+  return _rtlRow(
     mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
     children: [
       pw.Text(

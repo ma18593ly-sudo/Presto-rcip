@@ -100,37 +100,35 @@ class RotationService {
     return (minVal + rnd.nextInt(span)).toString();
   }
 
-  static List<GeneratedShiftInvoice> generateNightInvoices({
-    required int year,
-    required int month,
-    required DateTime anchorDate,
-    required int anchorSlot,
-    required List<RestaurantProfile> restaurants,
-    required RestaurantRotationMode mode,
+  static List<GeneratedShiftInvoice> distributeMonthlyBudget({
+    required List<DateTime> nightDays,
+    required double monthlyTotalBudget,
     required double deliveryFee,
-    int minItemsPerInvoice = 1,
-    int maxDistinctItemsPerInvoice = 3,
-    int minQtyPerItem = 1,
-    int maxQtyPerItem = 2,
-    DateTime? upToDate,
+    required List<RestaurantProfile> restaurants,
+    required RestaurantRotationMode rotationMode,
+    required bool includeDeliveryInBudget,
+    required int maxDistinctItemsPerInvoice,
     int seed = 202612,
   }) {
-    final nightDays = nightShiftDaysInMonth(
-      year: year,
-      month: month,
-      anchorDate: anchorDate,
-      anchorSlot: anchorSlot,
-      upToDate: upToDate,
-    );
-
-    final rnd = Random(seed + year * 100 + month);
-    final invoices = <GeneratedShiftInvoice>[];
     final validRestaurants =
         restaurants.where((r) => r.menu.isNotEmpty).toList();
-    if (validRestaurants.isEmpty) return invoices;
+    if (nightDays.isEmpty || validRestaurants.isEmpty) {
+      return <GeneratedShiftInvoice>[];
+    }
 
-    for (int i = 0; i < nightDays.length; i++) {
-      final picked = mode == RestaurantRotationMode.sequential
+    final rnd = Random(seed + nightDays.length * 97);
+    final count = nightDays.length;
+    final totalDelivery = deliveryFee * count;
+
+    final itemsBudgetTotal = includeDeliveryInBudget
+        ? max(0.0, monthlyTotalBudget - totalDelivery)
+        : max(0.0, monthlyTotalBudget);
+
+    final baseBudget = itemsBudgetTotal / count;
+    final invoices = <GeneratedShiftInvoice>[];
+
+    for (int i = 0; i < count; i++) {
+      final picked = rotationMode == RestaurantRotationMode.sequential
           ? validRestaurants[i % validRestaurants.length]
           : validRestaurants[rnd.nextInt(validRestaurants.length)];
 
@@ -139,24 +137,21 @@ class RotationService {
           .toList();
       final sourceMenu = activeMenu.isNotEmpty ? activeMenu : picked.menu;
 
-      final targetBudget =
-          (minItemsPerInvoice.clamp(1, 5) * 20) + rnd.nextInt(35);
-      final lines = _buildLinesForTarget(
-        targetBudget,
-        sourceMenu,
-        rnd,
-        maxDistinctItemsPerInvoice,
-      );
+      final jitter = (rnd.nextDouble() * 0.24) - 0.12;
+      final targetBudget = max(0, (baseBudget * (1 + jitter)).round());
 
-      for (final l in lines) {
-        if (l.quantity < minQtyPerItem) {
-          // الإبقاء على الكمية المولّدة ضمن الحدود المنطقية
-        }
-      }
+      final lines = sourceMenu.isEmpty
+          ? <InvoiceLine>[]
+          : _buildLinesForTarget(
+              targetBudget,
+              sourceMenu,
+              rnd,
+              maxDistinctItemsPerInvoice.clamp(1, 8),
+            );
 
       invoices.add(
         GeneratedShiftInvoice(
-          date: nightDays[i],
+          date: dateOnly(nightDays[i]),
           orderNumber: randomOrderNumber(rnd),
           timeText: randomNightTime(rnd),
           deliveryFee: deliveryFee,

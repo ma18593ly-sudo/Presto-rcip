@@ -64,7 +64,6 @@ Future<Uint8List> generateInvoicesBatchPdf({
           return pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.stretch,
             children: [
-              // رأس الفاتورة
               pw.Container(
                 padding: const pw.EdgeInsets.all(14),
                 decoration: pw.BoxDecoration(
@@ -116,10 +115,7 @@ Future<Uint8List> generateInvoicesBatchPdf({
                   ],
                 ),
               ),
-
               pw.SizedBox(height: 12),
-
-              // بيانات التاريخ والعميل
               pw.Container(
                 padding: const pw.EdgeInsets.all(10),
                 decoration: pw.BoxDecoration(
@@ -140,8 +136,10 @@ Future<Uint8List> generateInvoicesBatchPdf({
                     pw.Row(
                       mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                       children: [
-                        pw.Text('العميل: ${customerName.isEmpty ? "-" : customerName}'),
-                        pw.Text('الهاتف: ${customerPhone.isEmpty ? "-" : customerPhone}'),
+                        pw.Text(
+                            'العميل: ${customerName.isEmpty ? "-" : customerName}'),
+                        pw.Text(
+                            'الهاتف: ${customerPhone.isEmpty ? "-" : customerPhone}'),
                       ],
                     ),
                     if (inv.isExtra && (inv.note ?? '').isNotEmpty) ...[
@@ -157,10 +155,7 @@ Future<Uint8List> generateInvoicesBatchPdf({
                   ],
                 ),
               ),
-
               pw.SizedBox(height: 14),
-
-              // جدول الأصناف
               pw.Table(
                 border: pw.TableBorder.all(color: PdfColors.grey300, width: 0.8),
                 columnWidths: {
@@ -193,10 +188,7 @@ Future<Uint8List> generateInvoicesBatchPdf({
                   ),
                 ],
               ),
-
               pw.SizedBox(height: 14),
-
-              // الإجماليات
               pw.Container(
                 padding: const pw.EdgeInsets.all(12),
                 decoration: pw.BoxDecoration(

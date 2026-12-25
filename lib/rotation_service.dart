@@ -3,6 +3,8 @@ import 'models.dart';
 
 enum ShiftType { day, night, rest }
 
+enum RestaurantRotationMode { sequential, balancedRandom }
+
 class RotationService {
   static final DateTime defaultAnchorDate = DateTime(2026, 12, 1);
   static const int defaultAnchorSlot = 0;
@@ -94,13 +96,12 @@ class RotationService {
     required List<DateTime> nightDays,
     required double monthlyTotalBudget,
     required double deliveryFee,
-    required List<MenuItem> menu,
+    required List<RestaurantProfile> restaurants,
+    required RestaurantRotationMode rotationMode,
     required bool includeDeliveryInBudget,
     int maxDistinctItemsPerInvoice = 6,
   }) {
-    final activeMenu =
-        menu.where((m) => m.enabledForDistribution && m.price > 0).toList();
-    if (nightDays.isEmpty || activeMenu.isEmpty) return [];
+    if (nightDays.isEmpty || restaurants.isEmpty) return [];
 
     final rnd = Random(DateTime.now().millisecondsSinceEpoch);
     final n = nightDays.length;
@@ -119,13 +120,34 @@ class RotationService {
     }
 
     final invoices = <GeneratedShiftInvoice>[];
+    RestaurantProfile? prevRest;
+
     for (int i = 0; i < n; i++) {
-      final lines = _buildLinesForTarget(
-        dayTargets[i],
-        activeMenu,
-        rnd,
-        maxDistinctItemsPerInvoice,
-      );
+      RestaurantProfile picked;
+      if (rotationMode == RestaurantRotationMode.sequential ||
+          restaurants.length == 1) {
+        picked = restaurants[i % restaurants.length];
+      } else {
+        final candidates = prevRest == null
+            ? restaurants
+            : restaurants.where((r) => r != prevRest).toList();
+        picked = candidates[rnd.nextInt(candidates.length)];
+      }
+      prevRest = picked;
+
+      final activeMenu =
+          picked.menu.where((m) => m.enabledForDistribution && m.price > 0).toList();
+      final sourceMenu = activeMenu.isNotEmpty ? activeMenu : picked.menu;
+
+      final lines = sourceMenu.isEmpty
+          ? <InvoiceLine>[]
+          : _buildLinesForTarget(
+              dayTargets[i],
+              sourceMenu,
+              rnd,
+              maxDistinctItemsPerInvoice,
+            );
+
       invoices.add(
         GeneratedShiftInvoice(
           date: nightDays[i],
@@ -133,6 +155,7 @@ class RotationService {
           timeText: randomNightTime(rnd),
           deliveryFee: deliveryFee,
           lines: lines,
+          restaurant: picked,
         ),
       );
     }
@@ -143,14 +166,15 @@ class RotationService {
     required DateTime date,
     required double targetItemsBudget,
     required double deliveryFee,
-    required List<MenuItem> menu,
+    required RestaurantProfile restaurant,
     required bool isDayShift,
     int maxDistinctItems = 5,
     String? note,
   }) {
-    final activeMenu =
-        menu.where((m) => m.enabledForDistribution && m.price > 0).toList();
-    final sourceMenu = activeMenu.isNotEmpty ? activeMenu : menu;
+    final activeMenu = restaurant.menu
+        .where((m) => m.enabledForDistribution && m.price > 0)
+        .toList();
+    final sourceMenu = activeMenu.isNotEmpty ? activeMenu : restaurant.menu;
     final rnd = Random(DateTime.now().microsecondsSinceEpoch);
 
     final lines = sourceMenu.isEmpty
@@ -168,6 +192,7 @@ class RotationService {
       timeText: isDayShift ? randomDayTime(rnd) : randomNightTime(rnd),
       deliveryFee: deliveryFee,
       lines: lines,
+      restaurant: restaurant,
       isExtra: true,
       note: note ?? (isDayShift ? 'استثنائي - نهار' : 'استثنائي - ليل'),
     );

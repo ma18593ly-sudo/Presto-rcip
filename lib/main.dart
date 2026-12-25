@@ -69,6 +69,15 @@ class _HomeScreenState extends State<HomeScreen> {
     _rebuildInvoices();
   }
 
+  @override
+  void dispose() {
+    _budgetCtrl.dispose();
+    _deliveryCtrl.dispose();
+    _customerNameCtrl.dispose();
+    _customerPhoneCtrl.dispose();
+    super.dispose();
+  }
+
   TeamConfig get _currentTeam => _teams[_selectedTeamIdx];
   RestaurantProfile get _managedRestaurant => _restaurants[_manageRestaurantIdx];
 
@@ -135,11 +144,13 @@ class _HomeScreenState extends State<HomeScreen> {
                   SegmentedButton<RestaurantRotationMode>(
                     segments: const [
                       ButtonSegment(
-                          value: RestaurantRotationMode.sequential,
-                          label: Text('بالترتيب')),
+                        value: RestaurantRotationMode.sequential,
+                        label: Text('بالترتيب'),
+                      ),
                       ButtonSegment(
-                          value: RestaurantRotationMode.balancedRandom,
-                          label: Text('عشوائي متوازن')),
+                        value: RestaurantRotationMode.balancedRandom,
+                        label: Text('عشوائي متوازن'),
+                      ),
                     ],
                     selected: {_rotationMode},
                     onSelectionChanged: (s) =>
@@ -197,32 +208,37 @@ class _HomeScreenState extends State<HomeScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
-                  controller: nameCtrl,
-                  decoration: const InputDecoration(labelText: 'اسم المطعم')),
+                controller: nameCtrl,
+                decoration: const InputDecoration(labelText: 'اسم المطعم'),
+              ),
               const SizedBox(height: 8),
               TextField(
-                  controller: addressCtrl,
-                  decoration: const InputDecoration(labelText: 'العنوان')),
+                controller: addressCtrl,
+                decoration: const InputDecoration(labelText: 'العنوان'),
+              ),
             ],
           ),
           actions: [
             TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('إلغاء')),
+              onPressed: () => Navigator.pop(context),
+              child: const Text('إلغاء'),
+            ),
             ElevatedButton(
               onPressed: () {
                 final name = nameCtrl.text.trim();
                 if (name.isEmpty) return;
                 setState(() {
                   if (editing == null) {
-                    _restaurants.add(RestaurantProfile(
-                      receiptTitle: 'إيصال طلب بريستو',
-                      name: name,
-                      address: addressCtrl.text.trim().isEmpty
-                          ? 'طرابلس'
-                          : addressCtrl.text.trim(),
-                      menu: [],
-                    ));
+                    _restaurants.add(
+                      RestaurantProfile(
+                        receiptTitle: 'إيصال طلب بريستو',
+                        name: name,
+                        address: addressCtrl.text.trim().isEmpty
+                            ? 'طرابلس'
+                            : addressCtrl.text.trim(),
+                        menu: [],
+                      ),
+                    );
                     _manageRestaurantIdx = _restaurants.length - 1;
                     _selectedGroupIndexes.add(_manageRestaurantIdx);
                   } else {
@@ -259,8 +275,9 @@ class _HomeScreenState extends State<HomeScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 TextField(
-                    controller: nameCtrl,
-                    decoration: const InputDecoration(labelText: 'اسم الصنف')),
+                  controller: nameCtrl,
+                  decoration: const InputDecoration(labelText: 'اسم الصنف'),
+                ),
                 const SizedBox(height: 8),
                 TextField(
                   controller: priceCtrl,
@@ -272,8 +289,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   value: category,
                   decoration: const InputDecoration(labelText: 'التصنيف'),
                   items: ItemCategory.values
-                      .map((c) =>
-                          DropdownMenuItem(value: c, child: Text(c.label)))
+                      .map(
+                        (c) => DropdownMenuItem(value: c, child: Text(c.label)),
+                      )
                       .toList(),
                   onChanged: (v) => setD(() => category = v ?? category),
                 ),
@@ -287,8 +305,9 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             actions: [
               TextButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  child: const Text('إلغاء')),
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('إلغاء'),
+              ),
               ElevatedButton(
                 onPressed: () {
                   final name = nameCtrl.text.trim();
@@ -296,12 +315,14 @@ class _HomeScreenState extends State<HomeScreen> {
                   if (name.isEmpty || price == null || price <= 0) return;
                   setState(() {
                     if (editing == null) {
-                      _managedRestaurant.menu.add(MenuItem(
-                        name: name,
-                        price: price,
-                        category: category,
-                        enabledForDistribution: enabled,
-                      ));
+                      _managedRestaurant.menu.add(
+                        MenuItem(
+                          name: name,
+                          price: price,
+                          category: category,
+                          enabledForDistribution: enabled,
+                        ),
+                      );
                     } else {
                       editing.name = name;
                       editing.price = price;
@@ -338,14 +359,16 @@ class _HomeScreenState extends State<HomeScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 TextField(
-                    controller: nameCtrl,
-                    decoration: const InputDecoration(labelText: 'اسم الفريق')),
+                  controller: nameCtrl,
+                  decoration: const InputDecoration(labelText: 'اسم الفريق'),
+                ),
                 const SizedBox(height: 10),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('التاريخ المرجعي'),
                   subtitle: Text(
-                      '${pickedDate.year}-${pickedDate.month.toString().padLeft(2, '0')}-${pickedDate.day.toString().padLeft(2, '0')}'),
+                    '${pickedDate.year}-${pickedDate.month.toString().padLeft(2, '0')}-${pickedDate.day.toString().padLeft(2, '0')}',
+                  ),
                   trailing: const Icon(Icons.date_range),
                   onTap: () async {
                     final d = await showDatePicker(
@@ -366,7 +389,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   items: List.generate(
                     RotationService.slotLabels.length,
                     (i) => DropdownMenuItem(
-                        value: i, child: Text(RotationService.slotLabels[i])),
+                      value: i,
+                      child: Text(RotationService.slotLabels[i]),
+                    ),
                   ),
                   onChanged: (v) {
                     if (v != null) setD(() => pickedSlot = v);
@@ -376,8 +401,9 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             actions: [
               TextButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  child: const Text('إلغاء')),
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('إلغاء'),
+              ),
               ElevatedButton(
                 onPressed: () {
                   setState(() {
@@ -427,9 +453,12 @@ class _HomeScreenState extends State<HomeScreen> {
                     items: List.generate(
                       _restaurants.length,
                       (i) => DropdownMenuItem(
-                          value: i,
-                          child: Text(_restaurants[i].name,
-                              overflow: TextOverflow.ellipsis)),
+                        value: i,
+                        child: Text(
+                          _restaurants[i].name,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
                     ),
                     onChanged: (v) {
                       if (v != null) setD(() => pickedRest = v);
@@ -487,8 +516,9 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             actions: [
               TextButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  child: const Text('إلغاء')),
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('إلغاء'),
+              ),
               ElevatedButton(
                 onPressed: () {
                   final target = double.tryParse(amountCtrl.text) ?? 75;
@@ -517,7 +547,8 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Future<void> _exportPdf(List<GeneratedShiftInvoice> list, String prefix) async {
+  Future<void> _exportPdf(
+      List<GeneratedShiftInvoice> list, String prefix) async {
     if (list.isEmpty) return;
     final bytes = await generateInvoicesBatchPdf(
       restaurant: list.first.restaurant ?? _restaurants.first,
@@ -597,7 +628,9 @@ class _HomeScreenState extends State<HomeScreen> {
                           items: List.generate(
                             _teams.length,
                             (i) => DropdownMenuItem(
-                                value: i, child: Text(_teams[i].name)),
+                              value: i,
+                              child: Text(_teams[i].name),
+                            ),
                           ),
                           onChanged: (v) {
                             if (v != null) {
@@ -615,15 +648,17 @@ class _HomeScreenState extends State<HomeScreen> {
                       groupNames,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 12, color: Colors.black54),
+                      style:
+                          const TextStyle(fontSize: 12, color: Colors.black54),
                     ),
                   ),
                   const SizedBox(height: 6),
                   Row(
                     children: [
                       IconButton(
-                          onPressed: () => _changeMonth(-1),
-                          icon: const Icon(Icons.chevron_right)),
+                        onPressed: () => _changeMonth(-1),
+                        icon: const Icon(Icons.chevron_right),
+                      ),
                       Expanded(
                         child: Center(
                           child: Text(
@@ -633,8 +668,9 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ),
                       IconButton(
-                          onPressed: () => _changeMonth(1),
-                          icon: const Icon(Icons.chevron_left)),
+                        onPressed: () => _changeMonth(1),
+                        icon: const Icon(Icons.chevron_left),
+                      ),
                     ],
                   ),
                   Row(
@@ -642,8 +678,10 @@ class _HomeScreenState extends State<HomeScreen> {
                       Expanded(
                         child: SegmentedButton<bool>(
                           segments: const [
-                            ButtonSegment(value: true, label: Text('الشهر كامل')),
-                            ButtonSegment(value: false, label: Text('حتى تاريخ')),
+                            ButtonSegment(
+                                value: true, label: Text('الشهر كامل')),
+                            ButtonSegment(
+                                value: false, label: Text('حتى تاريخ')),
                           ],
                           selected: {_fullMonthMode},
                           onSelectionChanged: (s) {
@@ -721,8 +759,10 @@ class _HomeScreenState extends State<HomeScreen> {
                             isDense: true,
                           ),
                           items: [3, 5, 6, 8, 10]
-                              .map((c) =>
-                                  DropdownMenuItem(value: c, child: Text('$c')))
+                              .map(
+                                (c) =>
+                                    DropdownMenuItem(value: c, child: Text('$c')),
+                              )
                               .toList(),
                           onChanged: (v) {
                             if (v != null) {
@@ -736,8 +776,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('خصم التوصيل من الميزانية',
-                        style: TextStyle(fontSize: 13)),
+                    title: const Text(
+                      'خصم التوصيل من الميزانية',
+                      style: TextStyle(fontSize: 13),
+                    ),
                     value: _includeDeliveryInBudget,
                     onChanged: (v) {
                       _includeDeliveryInBudget = v;
@@ -761,13 +803,17 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: ListTile(
                   leading: CircleAvatar(child: Text('${inv.date.day}')),
                   title: Text(
-                      '${inv.restaurant?.name ?? ''} — #${inv.orderNumber}'),
+                    '${inv.restaurant?.name ?? ''} — #${inv.orderNumber}',
+                  ),
                   subtitle: Text(
-                      '${formatArabicDate(inv.date)} • ${inv.timeText} • $summary',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis),
-                  trailing: Text('${inv.total.toStringAsFixed(2)} د.ل',
-                      style: const TextStyle(fontWeight: FontWeight.bold)),
+                    '${formatArabicDate(inv.date)} • ${inv.timeText} • $summary',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  trailing: Text(
+                    '${inv.total.toStringAsFixed(2)} د.ل',
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
                 ),
               );
             },
@@ -789,8 +835,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   onPressed: () =>
                       _exportPdf(_invoices, 'night_${_currentTeam.name}'),
                   style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFFE67E22),
-                      foregroundColor: Colors.white),
+                    backgroundColor: const Color(0xFFE67E22),
+                    foregroundColor: Colors.white,
+                  ),
                   icon: const Icon(Icons.picture_as_pdf),
                   label: const Text('تصدير فواتير الليل PDF'),
                 ),
@@ -814,8 +861,9 @@ class _HomeScreenState extends State<HomeScreen> {
             child: ElevatedButton.icon(
               onPressed: _addExtraInvoiceDialog,
               style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFFE67E22),
-                  foregroundColor: Colors.white),
+                backgroundColor: const Color(0xFFE67E22),
+                foregroundColor: Colors.white,
+              ),
               icon: const Icon(Icons.add),
               label: const Text('إضافة فاتورة يوم استثنائي'),
             ),
@@ -836,15 +884,19 @@ class _HomeScreenState extends State<HomeScreen> {
                           horizontal: 12, vertical: 4),
                       child: ListTile(
                         title: Text(
-                            '${inv.restaurant?.name ?? ''} • ${inv.note ?? 'استثنائي'}'),
+                          '${inv.restaurant?.name ?? ''} • ${inv.note ?? 'استثنائي'}',
+                        ),
                         subtitle: Text(
-                            '${formatArabicDate(inv.date)} • ${inv.timeText}\n$summary'),
+                          '${formatArabicDate(inv.date)} • ${inv.timeText}\n$summary',
+                        ),
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text('${inv.total.toStringAsFixed(2)} د.ل',
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.bold)),
+                            Text(
+                              '${inv.total.toStringAsFixed(2)} د.ل',
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.bold),
+                            ),
                             IconButton(
                               icon: const Icon(Icons.delete_outline),
                               onPressed: () =>
@@ -863,7 +915,8 @@ class _HomeScreenState extends State<HomeScreen> {
           child: Column(
             children: [
               Text(
-                  'عدد الفواتير: ${_extraInvoices.length} | الإجمالي: ${sumExtra.toStringAsFixed(2)} د.ل'),
+                'عدد الفواتير: ${_extraInvoices.length} | الإجمالي: ${sumExtra.toStringAsFixed(2)} د.ل',
+              ),
               const SizedBox(height: 8),
               SizedBox(
                 width: double.infinity,
@@ -901,11 +954,15 @@ class _HomeScreenState extends State<HomeScreen> {
                           isExpanded: true,
                           value: _manageRestaurantIdx,
                           decoration: const InputDecoration(
-                              labelText: 'المطعم', border: OutlineInputBorder()),
+                            labelText: 'المطعم',
+                            border: OutlineInputBorder(),
+                          ),
                           items: List.generate(
                             _restaurants.length,
                             (i) => DropdownMenuItem(
-                                value: i, child: Text(_restaurants[i].name)),
+                              value: i,
+                              child: Text(_restaurants[i].name),
+                            ),
                           ),
                           onChanged: (v) {
                             if (v != null) {
@@ -915,18 +972,19 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ),
                       IconButton(
-                          onPressed: () => _restaurantDialog(),
-                          icon: const Icon(Icons.add_business)),
+                        onPressed: () => _restaurantDialog(),
+                        icon: const Icon(Icons.add_business),
+                      ),
                       IconButton(
-                          onPressed: () => _restaurantDialog(editing: rest),
-                          icon: const Icon(Icons.edit)),
+                        onPressed: () => _restaurantDialog(editing: rest),
+                        icon: const Icon(Icons.edit),
+                      ),
                       if (_restaurants.length > 1)
                         IconButton(
                           onPressed: () {
                             setState(() {
                               _restaurants.removeAt(_manageRestaurantIdx);
-                              _selectedGroupIndexes
-                                  .remove(_manageRestaurantIdx);
+                              _selectedGroupIndexes.remove(_manageRestaurantIdx);
                               _manageRestaurantIdx = 0;
                             });
                             _rebuildInvoices();
@@ -966,13 +1024,15 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   title: Text(item.name),
                   subtitle: Text(
-                      '${item.category.label} • ${item.price.toStringAsFixed(2)} د.ل'),
+                    '${item.category.label} • ${item.price.toStringAsFixed(2)} د.ل',
+                  ),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       IconButton(
-                          icon: const Icon(Icons.edit),
-                          onPressed: () => _menuItemDialog(editing: item)),
+                        icon: const Icon(Icons.edit),
+                        onPressed: () => _menuItemDialog(editing: item),
+                      ),
                       IconButton(
                         icon: const Icon(Icons.delete_outline),
                         onPressed: () {
@@ -987,3 +1047,193 @@ class _HomeScreenState extends State<HomeScreen> {
             },
           ),
         ),
+      ],
+    );
+  }
+
+  Widget _buildScheduleTab() {
+    final team = _currentTeam;
+    final firstDay = DateTime(_year, _month, 1);
+    final daysInMonth = DateTime(_year, _month + 1, 0).day;
+    final leadingBlanks = firstDay.weekday % 7;
+    const weekDays = [
+      'أحد',
+      'إثنين',
+      'ثلاثاء',
+      'أربعاء',
+      'خميس',
+      'جمعة',
+      'سبت',
+    ];
+
+    Color shiftColor(ShiftType t) {
+      switch (t) {
+        case ShiftType.day:
+          return const Color(0xFFF59E0B);
+        case ShiftType.night:
+          return const Color(0xFF4F46E5);
+        case ShiftType.rest:
+          return const Color(0xFF10B981);
+      }
+    }
+
+    return Padding(
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: SegmentedButton<int>(
+                  segments: List.generate(
+                    _teams.length,
+                    (i) => ButtonSegment(value: i, label: Text(_teams[i].name)),
+                  ),
+                  selected: {_selectedTeamIdx},
+                  onSelectionChanged: (s) {
+                    _selectedTeamIdx = s.first;
+                    _rebuildInvoices();
+                  },
+                ),
+              ),
+              IconButton(
+                onPressed: _editTeamDialog,
+                icon: const Icon(Icons.edit),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              IconButton(
+                onPressed: () => _changeMonth(-1),
+                icon: const Icon(Icons.chevron_right),
+              ),
+              Expanded(
+                child: Center(
+                  child: Text(
+                    '$_month / $_year — ${team.name}',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                    ),
+                  ),
+                ),
+              ),
+              IconButton(
+                onPressed: () => _changeMonth(1),
+                icon: const Icon(Icons.chevron_left),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: weekDays
+                .map(
+                  (d) => Expanded(
+                    child: Center(
+                      child: Text(
+                        d,
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ),
+                )
+                .toList(),
+          ),
+          const SizedBox(height: 6),
+          Expanded(
+            child: GridView.builder(
+              itemCount: leadingBlanks + daysInMonth,
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 7,
+                mainAxisSpacing: 6,
+                crossAxisSpacing: 6,
+                childAspectRatio: 0.9,
+              ),
+              itemBuilder: (_, idx) {
+                if (idx < leadingBlanks) return const SizedBox();
+                final day = idx - leadingBlanks + 1;
+                final dt = DateTime(_year, _month, day);
+                final shift = RotationService.shiftForDate(
+                  dt,
+                  anchorDate: team.anchorDate,
+                  anchorSlot: team.anchorSlot,
+                );
+                final c = shiftColor(shift);
+                return Container(
+                  decoration: BoxDecoration(
+                    color: c.withOpacity(0.14),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: c.withOpacity(0.5)),
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        '$day',
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      Text(
+                        RotationService.shiftLabel(shift),
+                        style: TextStyle(fontSize: 11, color: c),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final titles = [
+      'فواتير الليل',
+      'الاستثنائي',
+      'المطاعم والأصناف',
+      'الجدول',
+    ];
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(titles[_tabIndex]),
+        backgroundColor: const Color(0xFFE67E22),
+        foregroundColor: Colors.white,
+        actions: [
+          if (_tabIndex == 0)
+            IconButton(
+              onPressed: _rebuildInvoices,
+              icon: const Icon(Icons.refresh),
+            ),
+        ],
+      ),
+      body: _tabIndex == 0
+          ? _buildInvoicesTab()
+          : _tabIndex == 1
+              ? _buildExtraTab()
+              : (_tabIndex == 2 ? _buildRestaurantsTab() : _buildScheduleTab()),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _tabIndex,
+        onDestinationSelected: (i) => setState(() => _tabIndex = i),
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.receipt_long),
+            label: 'الفواتير',
+          ),
+          NavigationDestination(icon: Icon(Icons.bolt), label: 'الاستثنائي'),
+          NavigationDestination(
+            icon: Icon(Icons.restaurant_menu),
+            label: 'الأصناف',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.calendar_month),
+            label: 'الجدول',
+          ),
+        ],
+      ),
+    );
+  }
+}

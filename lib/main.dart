@@ -6,18 +6,6 @@ import 'pdf_generator.dart';
 
 void main() => runApp(const RotationInvoicesApp());
 
-class TeamConfig {
-  String name;
-  DateTime anchorDate;
-  int anchorSlot;
-
-  TeamConfig({
-    required this.name,
-    required this.anchorDate,
-    required this.anchorSlot,
-  });
-}
-
 class RotationInvoicesApp extends StatelessWidget {
   const RotationInvoicesApp({super.key});
 
@@ -55,7 +43,10 @@ class _HomeScreenState extends State<HomeScreen> {
   int _selectedTeamIdx = 0;
 
   final List<RestaurantProfile> _restaurants = List.from(defaultRestaurants);
-  int _selectedRestaurantIdx = 0;
+  final Set<int> _selectedGroupIndexes = {0, 1, 2};
+  RestaurantRotationMode _rotationMode = RestaurantRotationMode.sequential;
+  int _manageRestaurantIdx = 0;
+  int _extraRestaurantIdx = 0;
 
   int _year = 2026;
   int _month = 12;
@@ -77,7 +68,16 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   TeamConfig get _currentTeam => _teams[_selectedTeamIdx];
-  RestaurantProfile get _currentRestaurant => _restaurants[_selectedRestaurantIdx];
+  RestaurantProfile get _managedRestaurant => _restaurants[_manageRestaurantIdx];
+
+  List<RestaurantProfile> get _activeGroup {
+    final sorted = _selectedGroupIndexes.toList()..sort();
+    final list = sorted
+        .where((i) => i >= 0 && i < _restaurants.length)
+        .map((i) => _restaurants[i])
+        .toList();
+    return list.isEmpty ? [_restaurants.first] : list;
+  }
 
   void _rebuildInvoices() {
     final budget = double.tryParse(_budgetCtrl.text) ?? 900;
@@ -94,7 +94,8 @@ class _HomeScreenState extends State<HomeScreen> {
         nightDays: nights,
         monthlyTotalBudget: budget,
         deliveryFee: delivery,
-        menu: _currentRestaurant.menu,
+        restaurants: _activeGroup,
+        rotationMode: _rotationMode,
         includeDeliveryInBudget: _includeDeliveryInBudget,
         maxDistinctItemsPerInvoice: _maxDistinctPerInvoice,
       );
@@ -108,6 +109,68 @@ class _HomeScreenState extends State<HomeScreen> {
       _month = next.month;
     });
     _rebuildInvoices();
+  }
+
+  void _restaurantGroupDialog() {
+    showDialog(
+      context: context,
+      builder: (_) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: StatefulBuilder(
+          builder: (ctx, setD) => AlertDialog(
+            title: const Text('اختيار مجموعة المطاعم المتناوبة'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SegmentedButton<RestaurantRotationMode>(
+                    segments: const [
+                      ButtonSegment(
+                          value: RestaurantRotationMode.sequential,
+                          label: Text('بالترتيب')),
+                      ButtonSegment(
+                          value: RestaurantRotationMode.balancedRandom,
+                          label: Text('عشوائي متوازن')),
+                    ],
+                    selected: {_rotationMode},
+                    onSelectionChanged: (s) =>
+                        setD(() => _rotationMode = s.first),
+                  ),
+                  const SizedBox(height: 10),
+                  ...List.generate(_restaurants.length, (i) {
+                    final r = _restaurants[i];
+                    final checked = _selectedGroupIndexes.contains(i);
+                    return CheckboxListTile(
+                      value: checked,
+                      title: Text(r.name),
+                      subtitle: Text('${r.menu.length} صنف'),
+                      onChanged: (v) {
+                        setD(() {
+                          if (v == true) {
+                            _selectedGroupIndexes.add(i);
+                          } else if (_selectedGroupIndexes.length > 1) {
+                            _selectedGroupIndexes.remove(i);
+                          }
+                        });
+                      },
+                    );
+                  }),
+                ],
+              ),
+            ),
+            actions: [
+              ElevatedButton(
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  _rebuildInvoices();
+                },
+                child: const Text('تطبيق'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   void _restaurantDialog({RestaurantProfile? editing}) {
@@ -125,38 +188,34 @@ class _HomeScreenState extends State<HomeScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
-                controller: nameCtrl,
-                decoration: const InputDecoration(labelText: 'اسم المطعم'),
-              ),
+                  controller: nameCtrl,
+                  decoration: const InputDecoration(labelText: 'اسم المطعم')),
               const SizedBox(height: 8),
               TextField(
-                controller: addressCtrl,
-                decoration: const InputDecoration(labelText: 'العنوان'),
-              ),
+                  controller: addressCtrl,
+                  decoration: const InputDecoration(labelText: 'العنوان')),
             ],
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('إلغاء'),
-            ),
+                onPressed: () => Navigator.pop(context),
+                child: const Text('إلغاء')),
             ElevatedButton(
               onPressed: () {
                 final name = nameCtrl.text.trim();
                 if (name.isEmpty) return;
                 setState(() {
                   if (editing == null) {
-                    _restaurants.add(
-                      RestaurantProfile(
-                        receiptTitle: 'إيصال طلب بريستو',
-                        name: name,
-                        address: addressCtrl.text.trim().isEmpty
-                            ? 'طرابلس'
-                            : addressCtrl.text.trim(),
-                        menu: presetBurgersAndSandwiches(),
-                      ),
-                    );
-                    _selectedRestaurantIdx = _restaurants.length - 1;
+                    _restaurants.add(RestaurantProfile(
+                      receiptTitle: 'إيصال طلب بريستو',
+                      name: name,
+                      address: addressCtrl.text.trim().isEmpty
+                          ? 'طرابلس'
+                          : addressCtrl.text.trim(),
+                      menu: [],
+                    ));
+                    _manageRestaurantIdx = _restaurants.length - 1;
+                    _selectedGroupIndexes.add(_manageRestaurantIdx);
                   } else {
                     editing.name = name;
                     editing.address = addressCtrl.text.trim();
@@ -191,9 +250,8 @@ class _HomeScreenState extends State<HomeScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 TextField(
-                  controller: nameCtrl,
-                  decoration: const InputDecoration(labelText: 'اسم الصنف'),
-                ),
+                    controller: nameCtrl,
+                    decoration: const InputDecoration(labelText: 'اسم الصنف')),
                 const SizedBox(height: 8),
                 TextField(
                   controller: priceCtrl,
@@ -220,9 +278,8 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             actions: [
               TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('إلغاء'),
-              ),
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('إلغاء')),
               ElevatedButton(
                 onPressed: () {
                   final name = nameCtrl.text.trim();
@@ -230,14 +287,12 @@ class _HomeScreenState extends State<HomeScreen> {
                   if (name.isEmpty || price == null || price <= 0) return;
                   setState(() {
                     if (editing == null) {
-                      _currentRestaurant.menu.add(
-                        MenuItem(
-                          name: name,
-                          price: price,
-                          category: category,
-                          enabledForDistribution: enabled,
-                        ),
-                      );
+                      _managedRestaurant.menu.add(MenuItem(
+                        name: name,
+                        price: price,
+                        category: category,
+                        enabledForDistribution: enabled,
+                      ));
                     } else {
                       editing.name = name;
                       editing.price = price;
@@ -274,16 +329,14 @@ class _HomeScreenState extends State<HomeScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 TextField(
-                  controller: nameCtrl,
-                  decoration: const InputDecoration(labelText: 'اسم الفريق'),
-                ),
+                    controller: nameCtrl,
+                    decoration: const InputDecoration(labelText: 'اسم الفريق')),
                 const SizedBox(height: 10),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('التاريخ المرجعي'),
                   subtitle: Text(
-                    '${pickedDate.year}-${pickedDate.month.toString().padLeft(2, '0')}-${pickedDate.day.toString().padLeft(2, '0')}',
-                  ),
+                      '${pickedDate.year}-${pickedDate.month.toString().padLeft(2, '0')}-${pickedDate.day.toString().padLeft(2, '0')}'),
                   trailing: const Icon(Icons.date_range),
                   onTap: () async {
                     final d = await showDatePicker(
@@ -314,9 +367,8 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             actions: [
               TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('إلغاء'),
-              ),
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('إلغاء')),
               ElevatedButton(
                 onPressed: () {
                   setState(() {
@@ -341,6 +393,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void _addExtraInvoiceDialog() {
     DateTime pickedDate = DateTime.now();
     bool isDayShift = true;
+    int pickedRest = _extraRestaurantIdx;
     final amountCtrl = TextEditingController(text: '75');
     final noteCtrl = TextEditingController(text: 'استثنائي - نهار');
 
@@ -355,6 +408,25 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  DropdownButtonFormField<int>(
+                    isExpanded: true,
+                    value: pickedRest,
+                    decoration: const InputDecoration(
+                      labelText: 'المطعم',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: List.generate(
+                      _restaurants.length,
+                      (i) => DropdownMenuItem(
+                          value: i,
+                          child: Text(_restaurants[i].name,
+                              overflow: TextOverflow.ellipsis)),
+                    ),
+                    onChanged: (v) {
+                      if (v != null) setD(() => pickedRest = v);
+                    },
+                  ),
+                  const SizedBox(height: 8),
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     title: const Text('التاريخ'),
@@ -406,18 +478,18 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             actions: [
               TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('إلغاء'),
-              ),
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('إلغاء')),
               ElevatedButton(
                 onPressed: () {
                   final target = double.tryParse(amountCtrl.text) ?? 75;
                   final delivery = double.tryParse(_deliveryCtrl.text) ?? 15.5;
+                  _extraRestaurantIdx = pickedRest;
                   final inv = RotationService.buildExtraInvoice(
                     date: pickedDate,
                     targetItemsBudget: target,
                     deliveryFee: delivery,
-                    menu: _currentRestaurant.menu,
+                    restaurant: _restaurants[pickedRest],
                     isDayShift: isDayShift,
                     maxDistinctItems: _maxDistinctPerInvoice,
                     note: noteCtrl.text.trim().isEmpty
@@ -439,7 +511,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _exportPdf(List<GeneratedShiftInvoice> list, String prefix) async {
     if (list.isEmpty) return;
     final bytes = await generateInvoicesBatchPdf(
-      restaurant: _currentRestaurant,
+      restaurant: list.first.restaurant ?? _restaurants.first,
       customerName: _customerNameCtrl.text.trim(),
       customerPhone: _customerPhoneCtrl.text.trim(),
       invoices: list,
@@ -453,6 +525,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildInvoicesTab() {
     final sumAll = _invoices.fold(0.0, (s, i) => s + i.total);
     final sumItems = _invoices.fold(0.0, (s, i) => s + i.subtotal);
+    final groupNames = _activeGroup.map((r) => r.name).join(' • ');
 
     return Column(
       children: [
@@ -494,28 +567,13 @@ class _HomeScreenState extends State<HomeScreen> {
                     children: [
                       Expanded(
                         flex: 2,
-                        child: DropdownButtonFormField<int>(
-                          isExpanded: true,
-                          value: _selectedRestaurantIdx,
-                          decoration: const InputDecoration(
-                            labelText: 'المطعم',
-                            border: OutlineInputBorder(),
-                            isDense: true,
+                        child: OutlinedButton.icon(
+                          onPressed: _restaurantGroupDialog,
+                          icon: const Icon(Icons.layers),
+                          label: Text(
+                            'المجموعة (${_activeGroup.length})',
+                            overflow: TextOverflow.ellipsis,
                           ),
-                          items: List.generate(
-                            _restaurants.length,
-                            (i) => DropdownMenuItem(
-                              value: i,
-                              child: Text(_restaurants[i].name,
-                                  overflow: TextOverflow.ellipsis),
-                            ),
-                          ),
-                          onChanged: (v) {
-                            if (v != null) {
-                              _selectedRestaurantIdx = v;
-                              _rebuildInvoices();
-                            }
-                          },
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -542,7 +600,16 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 8),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      groupNames,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 12, color: Colors.black54),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
                   Row(
                     children: [
                       IconButton(
@@ -625,52 +692,6 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-          child: Card(
-            color: const Color(0xFFFFF7ED),
-            child: ExpansionTile(
-              leading: const Icon(Icons.bolt, color: Color(0xFFE67E22)),
-              title: Text(
-                  'استثنائي (${_extraInvoices.length}) — تاريخ اليوم افتراضي'),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                      onPressed: _addExtraInvoiceDialog,
-                      icon: const Icon(Icons.add_circle)),
-                  if (_extraInvoices.isNotEmpty)
-                    IconButton(
-                      onPressed: () =>
-                          _exportPdf(_extraInvoices, 'extra_invoices'),
-                      icon: const Icon(Icons.picture_as_pdf),
-                    ),
-                ],
-              ),
-              children: _extraInvoices.map((inv) {
-                final summary =
-                    inv.lines.map((l) => '${l.name}×${l.quantity}').join('، ');
-                return ListTile(
-                  title: Text(
-                      '${inv.note ?? 'استثنائي'} • ${formatArabicDate(inv.date)}'),
-                  subtitle: Text('${inv.timeText} • $summary'),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text('${inv.total.toStringAsFixed(2)} د.ل',
-                          style: const TextStyle(fontWeight: FontWeight.bold)),
-                      IconButton(
-                        icon: const Icon(Icons.delete_outline, size: 20),
-                        onPressed: () =>
-                            setState(() => _extraInvoices.remove(inv)),
-                      ),
-                    ],
-                  ),
-                );
-              }).toList(),
-            ),
-          ),
-        ),
         Expanded(
           child: ListView.builder(
             itemCount: _invoices.length,
@@ -683,9 +704,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: ListTile(
                   leading: CircleAvatar(child: Text('${inv.date.day}')),
                   title: Text(
-                      'طلب #${inv.orderNumber} — ${formatArabicDate(inv.date)}'),
-                  subtitle: Text('${inv.timeText} • $summary',
-                      maxLines: 2, overflow: TextOverflow.ellipsis),
+                      '${inv.restaurant?.name ?? ''} — #${inv.orderNumber}'),
+                  subtitle: Text(
+                      '${formatArabicDate(inv.date)} • ${inv.timeText} • $summary',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis),
                   trailing: Text('${inv.total.toStringAsFixed(2)} د.ل',
                       style: const TextStyle(fontWeight: FontWeight.bold)),
                 ),
@@ -722,8 +745,89 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Widget _buildExtraTab() {
+    final sumExtra = _extraInvoices.fold(0.0, (s, i) => s + i.total);
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(12),
+          child: SizedBox(
+            width: double.infinity,
+            height: 46,
+            child: ElevatedButton.icon(
+              onPressed: _addExtraInvoiceDialog,
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFE67E22),
+                  foregroundColor: Colors.white),
+              icon: const Icon(Icons.add),
+              label: const Text('إضافة فاتورة يوم استثنائي'),
+            ),
+          ),
+        ),
+        Expanded(
+          child: _extraInvoices.isEmpty
+              ? const Center(child: Text('لا توجد فواتير استثنائية بعد'))
+              : ListView.builder(
+                  itemCount: _extraInvoices.length,
+                  itemBuilder: (_, i) {
+                    final inv = _extraInvoices[i];
+                    final summary = inv.lines
+                        .map((l) => '${l.name}×${l.quantity}')
+                        .join('، ');
+                    return Card(
+                      margin: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 4),
+                      child: ListTile(
+                        title: Text(
+                            '${inv.restaurant?.name ?? ''} • ${inv.note ?? 'استثنائي'}'),
+                        subtitle: Text(
+                            '${formatArabicDate(inv.date)} • ${inv.timeText}\n$summary'),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text('${inv.total.toStringAsFixed(2)} د.ل',
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.bold)),
+                            IconButton(
+                              icon: const Icon(Icons.delete_outline),
+                              onPressed: () =>
+                                  setState(() => _extraInvoices.removeAt(i)),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+        ),
+        Container(
+          padding: const EdgeInsets.all(12),
+          color: Colors.white,
+          child: Column(
+            children: [
+              Text(
+                  'عدد الفواتير: ${_extraInvoices.length} | الإجمالي: ${sumExtra.toStringAsFixed(2)} د.ل'),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                height: 46,
+                child: ElevatedButton.icon(
+                  onPressed: _extraInvoices.isEmpty
+                      ? null
+                      : () => _exportPdf(_extraInvoices, 'extra_invoices'),
+                  icon: const Icon(Icons.picture_as_pdf),
+                  label: const Text('تصدير PDF الاستثنائي'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildRestaurantsTab() {
-    final rest = _currentRestaurant;
+    final rest = _managedRestaurant;
     return Column(
       children: [
         Padding(
@@ -738,7 +842,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       Expanded(
                         child: DropdownButtonFormField<int>(
                           isExpanded: true,
-                          value: _selectedRestaurantIdx,
+                          value: _manageRestaurantIdx,
                           decoration: const InputDecoration(
                               labelText: 'المطعم', border: OutlineInputBorder()),
                           items: List.generate(
@@ -748,31 +852,29 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                           onChanged: (v) {
                             if (v != null) {
-                              setState(() => _selectedRestaurantIdx = v);
-                              _rebuildInvoices();
+                              setState(() => _manageRestaurantIdx = v);
                             }
                           },
                         ),
                       ),
                       IconButton(
                           onPressed: () => _restaurantDialog(),
-                          icon: const Icon(Icons.add_business),
-                          tooltip: 'إضافة مطعم'),
+                          icon: const Icon(Icons.add_business)),
                       IconButton(
                           onPressed: () => _restaurantDialog(editing: rest),
-                          icon: const Icon(Icons.edit),
-                          tooltip: 'تعديل المطعم'),
+                          icon: const Icon(Icons.edit)),
                       if (_restaurants.length > 1)
                         IconButton(
                           onPressed: () {
                             setState(() {
-                              _restaurants.removeAt(_selectedRestaurantIdx);
-                              _selectedRestaurantIdx = 0;
+                              _restaurants.removeAt(_manageRestaurantIdx);
+                              _selectedGroupIndexes
+                                  .remove(_manageRestaurantIdx);
+                              _manageRestaurantIdx = 0;
                             });
                             _rebuildInvoices();
                           },
                           icon: const Icon(Icons.delete_outline),
-                          tooltip: 'حذف المطعم',
                         ),
                     ],
                   ),
@@ -946,7 +1048,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final titles = ['فواتير الليل', 'المطاعم والأصناف', 'الجدول'];
+    final titles = ['فواتير الليل', 'الاستثنائي', 'المطاعم والأصناف', 'الجدول'];
     return Scaffold(
       appBar: AppBar(
         title: Text(titles[_tabIndex]),
@@ -960,13 +1062,16 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       body: _tabIndex == 0
           ? _buildInvoicesTab()
-          : (_tabIndex == 1 ? _buildRestaurantsTab() : _buildScheduleTab()),
+          : _tabIndex == 1
+              ? _buildExtraTab()
+              : (_tabIndex == 2 ? _buildRestaurantsTab() : _buildScheduleTab()),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tabIndex,
         onDestinationSelected: (i) => setState(() => _tabIndex = i),
         destinations: const [
           NavigationDestination(
               icon: Icon(Icons.receipt_long), label: 'الفواتير'),
+          NavigationDestination(icon: Icon(Icons.bolt), label: 'الاستثنائي'),
           NavigationDestination(
               icon: Icon(Icons.restaurant_menu), label: 'الأصناف'),
           NavigationDestination(

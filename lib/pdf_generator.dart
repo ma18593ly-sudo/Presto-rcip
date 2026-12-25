@@ -85,6 +85,7 @@ Future<Uint8List> generateInvoicesBatchPdf({
                   children: [
                     pw.Text(
                       r.receiptTitle,
+                      textAlign: pw.TextAlign.right,
                       style: pw.TextStyle(
                         fontSize: 16,
                         fontWeight: pw.FontWeight.bold,
@@ -94,6 +95,7 @@ Future<Uint8List> generateInvoicesBatchPdf({
                     pw.SizedBox(height: 3),
                     pw.Text(
                       r.name,
+                      textAlign: pw.TextAlign.right,
                       style: pw.TextStyle(
                         fontSize: 13.5,
                         fontWeight: pw.FontWeight.bold,
@@ -102,6 +104,7 @@ Future<Uint8List> generateInvoicesBatchPdf({
                     ),
                     pw.Text(
                       r.address,
+                      textAlign: pw.TextAlign.right,
                       style: pw.TextStyle(
                         fontSize: 9,
                         color: PdfColors.grey700,
@@ -113,78 +116,43 @@ Future<Uint8List> generateInvoicesBatchPdf({
               pw.SizedBox(height: 18),
               pw.Table(
                 columnWidths: {
-                  0: const pw.FlexColumnWidth(5),
-                  1: const pw.FlexColumnWidth(5),
+                  0: const pw.FlexColumnWidth(5.2),
+                  1: const pw.FlexColumnWidth(4.8),
                 },
                 children: [
                   pw.TableRow(
                     verticalAlignment: pw.TableCellVerticalAlignment.top,
                     children: [
-                      pw.Padding(
-                        padding: const pw.EdgeInsets.only(right: 12),
-                        child: pw.Row(
-                          mainAxisAlignment: pw.MainAxisAlignment.start,
-                          crossAxisAlignment: pw.CrossAxisAlignment.start,
-                          children: [
-                            pw.Column(
-                              crossAxisAlignment: pw.CrossAxisAlignment.start,
-                              children: [
-                                pw.Text(
-                                  '#${inv.orderNumber}',
-                                  style: pw.TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: pw.FontWeight.bold,
-                                  ),
-                                ),
-                                pw.SizedBox(height: 3),
-                                pw.Text(
-                                  dateStr,
-                                  style: pw.TextStyle(
-                                    fontSize: 9,
-                                    color: PdfColors.grey800,
-                                  ),
-                                ),
-                                pw.SizedBox(height: 3),
-                                pw.Text(
-                                  'تم التوصيل',
-                                  style: pw.TextStyle(
-                                    fontSize: 9,
-                                    color: PdfColors.grey800,
-                                  ),
-                                ),
-                              ],
+                      pw.Column(
+                        crossAxisAlignment: pw.CrossAxisAlignment.end,
+                        children: [
+                          pw.Text(
+                            'رقم الطلب: #${inv.orderNumber}',
+                            textAlign: pw.TextAlign.right,
+                            style: pw.TextStyle(
+                              fontSize: 10,
+                              fontWeight: pw.FontWeight.bold,
                             ),
-                            pw.SizedBox(width: 10),
-                            pw.Column(
-                              crossAxisAlignment: pw.CrossAxisAlignment.end,
-                              children: [
-                                pw.Text(
-                                  'رقم الطلب:',
-                                  style: pw.TextStyle(
-                                    fontSize: 9,
-                                    color: PdfColors.grey700,
-                                  ),
-                                ),
-                                pw.SizedBox(height: 3),
-                                pw.Text(
-                                  'التاريخ:',
-                                  style: pw.TextStyle(
-                                    fontSize: 9,
-                                    color: PdfColors.grey700,
-                                  ),
-                                ),
-                                pw.SizedBox(height: 3),
-                                pw.Text(
-                                  'الحالة:',
-                                  style: pw.TextStyle(
-                                    fontSize: 9,
-                                    color: PdfColors.grey700,
-                                  ),
-                                ),
-                              ],
+                          ),
+                          pw.SizedBox(height: 3),
+                          pw.Text(
+                            'التاريخ: $dateStr',
+                            textAlign: pw.TextAlign.right,
+                            style: pw.TextStyle(
+                              fontSize: 9,
+                              color: PdfColors.grey800,
                             ),
-                          ],
-                        ),
+                          ),
+                          pw.SizedBox(height: 3),
+                          pw.Text(
+                            'الحالة: تم التوصيل',
+                            textAlign: pw.TextAlign.right,
+                            style: pw.TextStyle(
+                              fontSize: 9,
+                              color: PdfColors.grey800,
+                            ),
+                          ),
+                        ],
                       ),
                       pw.Column(
                         crossAxisAlignment: pw.CrossAxisAlignment.end,
@@ -285,10 +253,11 @@ Future<Uint8List> generateInvoicesBatchPdf({
               ),
               pw.SizedBox(height: 16),
               pw.Align(
-                alignment: pw.Alignment.centerLeft,
+                alignment: pw.Alignment.centerRight,
                 child: pw.SizedBox(
                   width: 260,
                   child: pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.end,
                     children: [
                       _totalRow(
                         'المجموع الفرعي:',
@@ -335,6 +304,7 @@ Future<Uint8List> generateInvoicesBatchPdf({
                   children: [
                     pw.Text(
                       'طريقة الدفع: نقداً',
+                      textAlign: pw.TextAlign.right,
                       style: pw.TextStyle(
                         fontSize: 9,
                         color: PdfColors.grey700,
@@ -343,6 +313,7 @@ Future<Uint8List> generateInvoicesBatchPdf({
                     pw.SizedBox(height: 3),
                     pw.Text(
                       'شكراً لاستخدامك بريستو',
+                      textAlign: pw.TextAlign.right,
                       style: pw.TextStyle(
                         fontSize: 9,
                         color: PdfColors.grey700,
@@ -351,6 +322,7 @@ Future<Uint8List> generateInvoicesBatchPdf({
                     pw.SizedBox(height: 3),
                     pw.Text(
                       'تم استلام الطلب في $dateStr، ${inv.timeText}',
+                      textAlign: pw.TextAlign.right,
                       style: pw.TextStyle(
                         fontSize: 8.5,
                         color: PdfColors.grey600,
@@ -415,6 +387,7 @@ pw.Widget _totalRow(
     children: [
       pw.Text(
         value,
+        textAlign: pw.TextAlign.left,
         style: pw.TextStyle(
           fontSize: size,
           color: color,
@@ -423,6 +396,7 @@ pw.Widget _totalRow(
       ),
       pw.Text(
         label,
+        textAlign: pw.TextAlign.right,
         style: pw.TextStyle(
           fontSize: size,
           color: color,

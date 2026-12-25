@@ -50,6 +50,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   int _year = 2026;
   int _month = 12;
+  bool _fullMonthMode = true;
+  DateTime _upToDate = DateTime.now();
 
   final _budgetCtrl = TextEditingController(text: '900');
   final _deliveryCtrl = TextEditingController(text: '15.50');
@@ -83,12 +85,19 @@ class _HomeScreenState extends State<HomeScreen> {
     final budget = double.tryParse(_budgetCtrl.text) ?? 900;
     final delivery = double.tryParse(_deliveryCtrl.text) ?? 15.5;
     final team = _currentTeam;
+
+    final effectiveLimit = _fullMonthMode
+        ? null
+        : DateTime(_upToDate.year, _upToDate.month, _upToDate.day);
+
     final nights = RotationService.nightShiftDaysInMonth(
       year: _year,
       month: _month,
       anchorDate: team.anchorDate,
       anchorSlot: team.anchorSlot,
+      upToDate: effectiveLimit,
     );
+
     setState(() {
       _invoices = RotationService.distributeMonthlyBudget(
         nightDays: nights,
@@ -260,7 +269,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<ItemCategory>(
-                  value: category,
+                  initialValue: category,
                   decoration: const InputDecoration(labelText: 'التصنيف'),
                   items: ItemCategory.values
                       .map((c) =>
@@ -349,7 +358,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   },
                 ),
                 DropdownButtonFormField<int>(
-                  value: pickedSlot,
+                  initialValue: pickedSlot,
                   decoration: const InputDecoration(
                     labelText: 'الوردية في هذا اليوم',
                     border: OutlineInputBorder(),
@@ -410,7 +419,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 children: [
                   DropdownButtonFormField<int>(
                     isExpanded: true,
-                    value: pickedRest,
+                    initialValue: pickedRest,
                     decoration: const InputDecoration(
                       labelText: 'المطعم',
                       border: OutlineInputBorder(),
@@ -579,7 +588,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: DropdownButtonFormField<int>(
-                          value: _selectedTeamIdx,
+                          initialValue: _selectedTeamIdx,
                           decoration: const InputDecoration(
                             labelText: 'الفريق',
                             border: OutlineInputBorder(),
@@ -631,6 +640,54 @@ class _HomeScreenState extends State<HomeScreen> {
                   Row(
                     children: [
                       Expanded(
+                        child: SegmentedButton<bool>(
+                          segments: const [
+                            ButtonSegment(value: true, label: Text('الشهر كامل')),
+                            ButtonSegment(value: false, label: Text('حتى تاريخ')),
+                          ],
+                          selected: {_fullMonthMode},
+                          onSelectionChanged: (s) {
+                            setState(() => _fullMonthMode = s.first);
+                            _rebuildInvoices();
+                          },
+                        ),
+                      ),
+                      if (!_fullMonthMode) ...[
+                        const SizedBox(width: 8),
+                        OutlinedButton.icon(
+                          onPressed: () async {
+                            final initial = DateTime(
+                              _year,
+                              _month,
+                              _upToDate.month == _month &&
+                                      _upToDate.year == _year
+                                  ? _upToDate.day.clamp(
+                                      1, DateTime(_year, _month + 1, 0).day)
+                                  : 1,
+                            );
+                            final picked = await showDatePicker(
+                              context: context,
+                              initialDate: initial,
+                              firstDate: DateTime(_year, _month, 1),
+                              lastDate: DateTime(_year, _month + 1, 0),
+                            );
+                            if (picked != null) {
+                              setState(() => _upToDate = picked);
+                              _rebuildInvoices();
+                            }
+                          },
+                          icon: const Icon(Icons.event, size: 18),
+                          label: Text(
+                            '${_upToDate.year}-${_upToDate.month.toString().padLeft(2, '0')}-${_upToDate.day.toString().padLeft(2, '0')}',
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
                         child: TextField(
                           controller: _budgetCtrl,
                           keyboardType: TextInputType.number,
@@ -657,7 +714,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       SizedBox(
                         width: 82,
                         child: DropdownButtonFormField<int>(
-                          value: _maxDistinctPerInvoice,
+                          initialValue: _maxDistinctPerInvoice,
                           decoration: const InputDecoration(
                             labelText: 'تنوع',
                             border: OutlineInputBorder(),
@@ -842,7 +899,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       Expanded(
                         child: DropdownButtonFormField<int>(
                           isExpanded: true,
-                          value: _manageRestaurantIdx,
+                          initialValue: _manageRestaurantIdx,
                           decoration: const InputDecoration(
                               labelText: 'المطعم', border: OutlineInputBorder()),
                           items: List.generate(

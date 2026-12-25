@@ -101,7 +101,7 @@ Future<Uint8List> generateInvoicesBatchPdf({
                     ),
                     pw.Text(
                       r.address,
-                      style: const pw.TextStyle(
+                      style: pw.TextStyle(
                         fontSize: 9,
                         color: PdfColors.grey700,
                       ),
@@ -128,13 +128,13 @@ Future<Uint8List> generateInvoicesBatchPdf({
                         pw.SizedBox(height: 2),
                         pw.Text(
                           dateStr,
-                          style: const pw.TextStyle(
+                          style: pw.TextStyle(
                             fontSize: 9,
                             color: PdfColors.grey700,
                           ),
                         ),
                         pw.SizedBox(height: 2),
-                        const pw.Text(
+                        pw.Text(
                           'تم التوصيل',
                           style: pw.TextStyle(
                             fontSize: 9,
@@ -148,7 +148,7 @@ Future<Uint8List> generateInvoicesBatchPdf({
                     flex: 3,
                     child: pw.Column(
                       crossAxisAlignment: pw.CrossAxisAlignment.end,
-                      children: const [
+                      children: [
                         pw.Text(
                           'رقم الطلب:',
                           style: pw.TextStyle(
@@ -180,7 +180,7 @@ Future<Uint8List> generateInvoicesBatchPdf({
                     child: pw.Column(
                       crossAxisAlignment: pw.CrossAxisAlignment.end,
                       children: [
-                        const pw.Text(
+                        pw.Text(
                           'تفاصيل العميل',
                           style: pw.TextStyle(
                             fontSize: 8.5,
@@ -197,7 +197,7 @@ Future<Uint8List> generateInvoicesBatchPdf({
                         ),
                         pw.Text(
                           safePhone,
-                          style: const pw.TextStyle(
+                          style: pw.TextStyle(
                             fontSize: 9,
                             color: PdfColors.grey800,
                           ),
@@ -272,7 +272,7 @@ Future<Uint8List> generateInvoicesBatchPdf({
                       pw.SizedBox(height: 7),
                       pw.Container(
                         padding: const pw.EdgeInsets.only(top: 6),
-                        decoration: const pw.BoxDecoration(
+                        decoration: pw.BoxDecoration(
                           border: pw.Border(
                             top: pw.BorderSide(
                               color: PdfColors.black,
@@ -303,7 +303,7 @@ Future<Uint8List> generateInvoicesBatchPdf({
                 child: pw.Column(
                   crossAxisAlignment: pw.CrossAxisAlignment.end,
                   children: [
-                    const pw.Text(
+                    pw.Text(
                       'طريقة الدفع: نقداً',
                       style: pw.TextStyle(
                         fontSize: 9,
@@ -311,7 +311,7 @@ Future<Uint8List> generateInvoicesBatchPdf({
                       ),
                     ),
                     pw.SizedBox(height: 3),
-                    const pw.Text(
+                    pw.Text(
                       'شكراً لاستخدامك بريستو',
                       style: pw.TextStyle(
                         fontSize: 9,
@@ -321,7 +321,7 @@ Future<Uint8List> generateInvoicesBatchPdf({
                     pw.SizedBox(height: 3),
                     pw.Text(
                       'تم استلام الطلب في $dateStr، ${inv.timeText}',
-                      style: const pw.TextStyle(
+                      style: pw.TextStyle(
                         fontSize: 8.5,
                         color: PdfColors.grey600,
                       ),
@@ -370,7 +370,7 @@ pw.Widget _bodyCell(String text, {required pw.TextAlign align}) {
     child: pw.Text(
       text,
       textAlign: align,
-      style: const pw.TextStyle(
+      style: pw.TextStyle(
         fontSize: 9.5,
         color: PdfColors.black,
       ),

@@ -97,7 +97,6 @@ class TeamConfig {
 }
 
 final List<RestaurantProfile> defaultRestaurants = [
-  // 1) سبارو - السراج
   RestaurantProfile(
     receiptTitle: 'إيصال طلب بريستو',
     name: 'سبارو - السراج',
@@ -118,8 +117,6 @@ final List<RestaurantProfile> defaultRestaurants = [
       MenuItem(name: 'هاليبينو برجر', price: 16.0, category: ItemCategory.burger),
     ],
   ),
-
-  // 2) العاصمة - السراج
   RestaurantProfile(
     receiptTitle: 'إيصال طلب بريستو',
     name: 'العاصمة - السراج',
@@ -147,8 +144,6 @@ final List<RestaurantProfile> defaultRestaurants = [
       MenuItem(name: 'مقلوبة كبدة', price: 29.0, category: ItemCategory.meal),
     ],
   ),
-
-  // 3) لوس اندلس - السراج
   RestaurantProfile(
     receiptTitle: 'إيصال طلب بريستو',
     name: 'لوس اندلس - السراج',
@@ -165,8 +160,6 @@ final List<RestaurantProfile> defaultRestaurants = [
       MenuItem(name: 'برجر اورجينال تشيز - دبل', price: 30.0, category: ItemCategory.burger),
     ],
   ),
-
-  // 4) مطبخ بريمو - السراج
   RestaurantProfile(
     receiptTitle: 'إيصال طلب بريستو',
     name: 'مطبخ بريمو - السراج',
@@ -188,8 +181,6 @@ final List<RestaurantProfile> defaultRestaurants = [
       MenuItem(name: 'وجبة رشدة مسقية لحم خروف', price: 50.0, category: ItemCategory.meal),
     ],
   ),
-
-  // 5) فروج الزين - جنزور
   RestaurantProfile(
     receiptTitle: 'إيصال طلب بريستو',
     name: 'فروج الزين - جنزور',
@@ -212,8 +203,6 @@ final List<RestaurantProfile> defaultRestaurants = [
       MenuItem(name: 'وجبة بروستد - 3 قطع', price: 40.0, category: ItemCategory.meal),
     ],
   ),
-
-  // 6) بيتزا المختار - جنزور
   RestaurantProfile(
     receiptTitle: 'إيصال طلب بريستو',
     name: 'بيتزا المختار - جنزور',
@@ -222,14 +211,11 @@ final List<RestaurantProfile> defaultRestaurants = [
       MenuItem(name: 'بيتزا المختار تن', price: 10.0, category: ItemCategory.meal),
     ],
   ),
-
-  // 7) سراج للمأكولات الشعبية - طريق المواشي
   RestaurantProfile(
     receiptTitle: 'إيصال طلب بريستو',
     name: 'سراج للمأكولات الشعبية',
     address: 'طريق المواشي - السراج',
     menu: [
-      // دجاج 28 د.ل
       MenuItem(name: 'كسكسي دجاج', price: 28.0, category: ItemCategory.meal),
       MenuItem(name: 'رز دجاج بورديم', price: 28.0, category: ItemCategory.meal),
       MenuItem(name: 'رشته بدجاج', price: 28.0, category: ItemCategory.meal),
@@ -239,7 +225,6 @@ final List<RestaurantProfile> defaultRestaurants = [
       MenuItem(name: 'وجبات دجاج محمر', price: 28.0, category: ItemCategory.meal),
       MenuItem(name: 'وجبات بورديم دجاج', price: 28.0, category: ItemCategory.meal),
       MenuItem(name: 'وجبات دجاج مشوي', price: 28.0, category: ItemCategory.meal),
-      // لحم أحمر 35 د.ل
       MenuItem(name: 'كسكسي لحم خروف وطني', price: 35.0, category: ItemCategory.meal),
       MenuItem(name: 'رز بلحم الخروف', price: 35.0, category: ItemCategory.meal),
       MenuItem(name: 'رشته باللحم الخروف', price: 35.0, category: ItemCategory.meal),
@@ -250,20 +235,14 @@ final List<RestaurantProfile> defaultRestaurants = [
       MenuItem(name: 'مكرونه جاريه بالحم', price: 35.0, category: ItemCategory.meal),
       MenuItem(name: 'وجبات لحم مغموم', price: 35.0, category: ItemCategory.meal),
       MenuItem(name: 'وجبات حمام محشي', price: 35.0, category: ItemCategory.meal),
-      // حوت 45 د.ل
       MenuItem(name: 'كسكسي بالحوت', price: 45.0, category: ItemCategory.meal),
       MenuItem(name: 'وجبات سمك حوت مشوي', price: 45.0, category: ItemCategory.meal),
       MenuItem(name: 'وجبات سمك مقلي', price: 45.0, category: ItemCategory.meal),
       MenuItem(name: 'طبيخة فواكه البحر', price: 45.0, category: ItemCategory.meal),
-      // عصبان 65 د.ل
       MenuItem(name: 'كسكسي بالعصبان الوطني', price: 65.0, category: ItemCategory.meal),
       MenuItem(name: 'رز بالعصبان', price: 65.0, category: ItemCategory.meal),
       MenuItem(name: 'رشته بالعصبان', price: 65.0, category: ItemCategory.meal),
-      // خضرا 30 د.ل
       MenuItem(name: 'رز بالخضره', price: 30.0, category: ItemCategory.meal),
       MenuItem(name: 'كسكسي بالخضرا', price: 30.0, category: ItemCategory.meal),
       MenuItem(name: 'رشته بالخضرا', price: 30.0, category: ItemCategory.meal),
-      MenuItem(name: 'مكرونه صالصة بلاجبان', price: 30.0, category: ItemCategory.meal),
-    ],
-  ),
-];
+      MenuItem(name: 'مكرونه صالصة بلاجبان', price: 30.0, category: ItemCategory.meal

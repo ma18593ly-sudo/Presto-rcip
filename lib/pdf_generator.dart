@@ -326,17 +326,7 @@ Future<Uint8List> generateInvoicesBatchPdf({
                         color: PdfColors.grey600,
                       ),
                     ),
-                    if (inv.isExtra && noteText.isNotEmpty) ...[
-                      pw.SizedBox(height: 4),
-                      pw.Text(
-                        'ملاحظة: $noteText',
-                        style: pw.TextStyle(
-                          fontSize: 8.5,
-                          color: orange,
-                        ),
-                      ),
-                    ],
-                  ],
+                
                 ),
               ),
             ],

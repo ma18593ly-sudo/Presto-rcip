@@ -20,7 +20,7 @@ String formatArabicDate(DateTime d) {
     'ديسمبر',
   ];
   final monthName = months[(d.month - 1).clamp(0, 11)];
-  return '${d.day} $monthName ${d.year}';
+  return '${d.day} $monthName${d.year}';
 }
 
 Future<Uint8List> generateInvoicesBatchPdf({
@@ -65,270 +65,198 @@ Future<Uint8List> generateInvoicesBatchPdf({
     doc.addPage(
       pw.Page(
         pageFormat: PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.fromLTRB(32, 34, 32, 34),
+        margin: const pw.EdgeInsets.fromLTRB(24, 30, 24, 30),
         textDirection: pw.TextDirection.rtl,
         build: (context) {
-          return pw.Column(
-            crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-            children: [
-              pw.Container(
-                padding: const pw.EdgeInsets.only(bottom: 10),
-                decoration: pw.BoxDecoration(
-                  border: pw.Border(
-                    bottom: pw.BorderSide(color: orange, width: 1.2),
-                  ),
-                ),
-                child: pw.Column(
-                  crossAxisAlignment: pw.CrossAxisAlignment.end,
-                  children: [
-                    pw.Text(
-                      r.receiptTitle,
-                      style: pw.TextStyle(
-                        fontSize: 16,
-                        fontWeight: pw.FontWeight.bold,
-                        color: PdfColors.black,
-                      ),
-                    ),
-                    pw.SizedBox(height: 2),
-                    pw.Text(
-                      r.name,
-                      style: pw.TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: pw.FontWeight.bold,
-                        color: PdfColors.black,
-                      ),
-                    ),
-                    pw.Text(
-                      r.address,
-                      style: pw.TextStyle(
-                        fontSize: 9,
-                        color: PdfColors.grey700,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              pw.SizedBox(height: 18),
-              _rtlRow(
-                crossAxisAlignment: pw.CrossAxisAlignment.start,
-                children: [
-                  pw.Expanded(
-                    flex: 4,
-                    child: pw.Column(
-                      crossAxisAlignment: pw.CrossAxisAlignment.end,
-                      children: [
-                        pw.Text(
-                          'تفاصيل العميل',
-                          style: pw.TextStyle(
-                            fontSize: 8.5,
-                            color: PdfColors.grey600,
-                          ),
-                        ),
-                        pw.SizedBox(height: 2),
-                        pw.Text(
-                          safeName,
-                          style: pw.TextStyle(
-                            fontSize: 10,
-                            fontWeight: pw.FontWeight.bold,
-                          ),
-                        ),
-                        pw.Text(
-                          safePhone,
-                          style: pw.TextStyle(
-                            fontSize: 9,
-                            color: PdfColors.grey800,
-                          ),
-                        ),
-                      ],
+          return pw.Directionality(
+            textDirection: pw.TextDirection.rtl,
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+              children: [
+                pw.Container(
+                  padding: const pw.EdgeInsets.only(bottom: 10),
+                  decoration: pw.BoxDecoration(
+                    border: pw.Border(
+                      bottom: pw.BorderSide(color: orange, width: 1.2),
                     ),
                   ),
-                  pw.Expanded(
-                    flex: 3,
-                    child: pw.Column(
-                      crossAxisAlignment: pw.CrossAxisAlignment.end,
-                      children: [
-                        pw.Text(
-                          'رقم الطلب:',
-                          style: pw.TextStyle(
-                            fontSize: 9,
-                            color: PdfColors.grey700,
-                          ),
-                        ),
-                        pw.SizedBox(height: 2),
-                        pw.Text(
-                          'التاريخ:',
-                          style: pw.TextStyle(
-                            fontSize: 9,
-                            color: PdfColors.grey700,
-                          ),
-                        ),
-                        pw.SizedBox(height: 2),
-                        pw.Text(
-                          'الحالة:',
-                          style: pw.TextStyle(
-                            fontSize: 9,
-                            color: PdfColors.grey700,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  pw.Expanded(
-                    flex: 3,
-                    child: pw.Column(
-                      crossAxisAlignment: pw.CrossAxisAlignment.start,
-                      children: [
-                        pw.Text(
-                          '#${inv.orderNumber}',
-                          style: pw.TextStyle(
-                            fontSize: 10,
-                            fontWeight: pw.FontWeight.bold,
-                          ),
-                        ),
-                        pw.SizedBox(height: 2),
-                        pw.Text(
-                          dateStr,
-                          style: pw.TextStyle(
-                            fontSize: 9,
-                            color: PdfColors.grey700,
-                          ),
-                        ),
-                        pw.SizedBox(height: 2),
-                        pw.Text(
-                          'تم التوصيل',
-                          style: pw.TextStyle(
-                            fontSize: 9,
-                            color: PdfColors.grey700,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              pw.SizedBox(height: 18),
-              pw.Table(
-                border: pw.TableBorder(
-                  top: pw.BorderSide(color: lineGray, width: 0.9),
-                  bottom: pw.BorderSide(color: lineGray, width: 0.9),
-                  horizontalInside: pw.BorderSide(color: lineGray, width: 0.7),
-                ),
-                columnWidths: {
-                  0: const pw.FlexColumnWidth(1.1),
-                  1: const pw.FlexColumnWidth(4.5),
-                  2: const pw.FlexColumnWidth(1.4),
-                  3: const pw.FlexColumnWidth(1.3),
-                },
-                children: [
-                  pw.TableRow(
+                  child: pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.end,
                     children: [
-                      _headerCell('الكمية', align: pw.TextAlign.center),
-                      _headerCell('الصنف', align: pw.TextAlign.right),
-                      _headerCell('السعر', align: pw.TextAlign.left),
-                      _headerCell('المجموع', align: pw.TextAlign.left),
+                      pw.Text(
+                        r.receiptTitle,
+                        style: pw.TextStyle(
+                          fontSize: 16,
+                          fontWeight: pw.FontWeight.bold,
+                          color: PdfColors.black,
+                        ),
+                      ),
+                      pw.SizedBox(height: 2),
+                      pw.Text(
+                        r.name,
+                        style: pw.TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: pw.FontWeight.bold,
+                          color: PdfColors.black,
+                        ),
+                      ),
+                      pw.Text(
+                        r.address,
+                        style: pw.TextStyle(
+                          fontSize: 9,
+                          color: PdfColors.grey700,
+                        ),
+                      ),
                     ],
                   ),
-                  ...inv.lines.map(
-                    (line) => pw.TableRow(
-                      children: [
-                        _bodyCell(
-                          '${line.quantity}',
-                          align: pw.TextAlign.center,
-                        ),
-                        _bodyCell(
-                          line.name,
-                          align: pw.TextAlign.right,
-                        ),
-                        _bodyCell(
-                          line.price.toStringAsFixed(2),
-                          align: pw.TextAlign.left,
-                        ),
-                        _bodyCell(
-                          line.subtotal.toStringAsFixed(2),
-                          align: pw.TextAlign.left,
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              pw.SizedBox(height: 14),
-              pw.Align(
-                alignment: pw.Alignment.centerLeft,
-                child: pw.SizedBox(
-                  width: 245,
-                  child: pw.Column(
-                    children: [
-                      _totalRow(
-                        'المجموع الفرعي:',
-                        inv.subtotal.toStringAsFixed(2),
-                      ),
-                      pw.SizedBox(height: 5),
-                      _totalRow(
-                        'تكلفة التوصيل:',
-                        inv.deliveryFee.toStringAsFixed(2),
-                      ),
-                      pw.SizedBox(height: 7),
-                      pw.Container(
-                        padding: const pw.EdgeInsets.only(top: 6),
-                        decoration: pw.BoxDecoration(
-                          border: pw.Border(
-                            top: pw.BorderSide(
-                              color: PdfColors.black,
-                              width: 1.0,
+                ),
+                pw.SizedBox(height: 18),
+                _rtlRow(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [
+                    pw.Expanded(
+                      flex: 4,
+                      child: pw.Column(
+                        crossAxisAlignment: pw.CrossAxisAlignment.end,
+                        children: [
+                          pw.Text(
+                            'تفاصيل العميل',
+                            style: pw.TextStyle(
+                              fontSize: 8.5,
+                              color: PdfColors.grey600,
                             ),
                           ),
+                          pw.SizedBox(height: 2),
+                          pw.Text(
+                            safeName,
+                            style: pw.TextStyle(
+                              fontSize: 10,
+                              fontWeight: pw.FontWeight.bold,
+                            ),
+                          ),
+                          pw.Text(
+                            safePhone,
+                            style: pw.TextStyle(
+                              fontSize: 9,
+                              color: PdfColors.grey800,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    pw.Expanded(
+                      flex: 3,
+                      child: pw.Column(
+                        crossAxisAlignment: pw.CrossAxisAlignment.end,
+                        children: [
+                          pw.Text(
+                            'رقم الطلب:',
+                            style: pw.TextStyle(
+                              fontSize: 9,
+                              color: PdfColors.grey700,
+                            ),
+                          ),
+                          pw.SizedBox(height: 2),
+                          pw.Text(
+                            'التاريخ:',
+                            style: pw.TextStyle(
+                              fontSize: 9,
+                              color: PdfColors.grey700,
+                            ),
+                          ),
+                          pw.SizedBox(height: 2),
+                          pw.Text(
+                            'الحالة:',
+                            style: pw.TextStyle(
+                              fontSize: 9,
+                              color: PdfColors.grey700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    pw.Expanded(
+                      flex: 3,
+                      child: pw.Column(
+                        crossAxisAlignment: pw.CrossAxisAlignment.start,
+                pw.SizedBox(height: 14),
+                pw.Align(
+                  alignment: pw.Alignment.centerLeft,
+                  child: pw.SizedBox(
+                    width: 245,
+                    child: pw.Column(
+                      children: [
+                        _totalRow(
+                          'المجموع الفرعي:',
+                          inv.subtotal.toStringAsFixed(2),
                         ),
-                        child: _totalRow(
-                          'المجموع الكلي',
-                          '${inv.total.toStringAsFixed(2)} د.ل',
-                          bold: true,
-                          size: 12.5,
+                        pw.SizedBox(height: 5),
+                        _totalRow(
+                          'تكلفة التوصيل:',
+                          inv.deliveryFee.toStringAsFixed(2),
+                        ),
+                        pw.SizedBox(height: 7),
+                        pw.Container(
+                          padding: const pw.EdgeInsets.only(top: 6),
+                          decoration: pw.BoxDecoration(
+                            border: pw.Border(
+                              top: pw.BorderSide(
+                                color: PdfColors.black,
+                                width: 1.0,
+                              ),
+                            ),
+                          ),
+                          child: _totalRow(
+                            'المجموع الكلي',
+                            '${inv.total.toStringAsFixed(2)} د.ل',
+                            bold: true,
+                            size: 12.5,
+                          ),
+                        ),
+                        pw.SizedBox(height: 5),
+                        _totalRow(
+                          'المدفوع نقداً',
+                          inv.total.toStringAsFixed(2),
+                          muted: true,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                pw.SizedBox(height: 36),
+                pw.SizedBox(
+                  width: double.infinity,
+                  child: pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.end,
+                    children: [
+                      pw.Text(
+                        'طريقة الدفع: نقداً',
+                        style: pw.TextStyle(
+                          fontSize: 9,
+                          color: PdfColors.grey700,
                         ),
                       ),
-                      pw.SizedBox(height: 5),
-                      _totalRow(
-                        'المدفوع نقداً',
-                        inv.total.toStringAsFixed(2),
-                        muted: true,
+                      pw.SizedBox(height: 3),
+                      pw.Text(
+                        'شكراً لاستخدامك بريستو',
+                        style: pw.TextStyle(
+                          fontSize: 9,
+                          color: PdfColors.grey700,
+                        ),
+                      ),
+                      pw.SizedBox(height: 3),
+                      pw.Text(
+                        'تم استلام الطلب في $dateStr، ${inv.timeText}',
+                        style: pw.TextStyle(
+                          fontSize: 8.5,
+                          color: PdfColors.grey600,
+                        ),
                       ),
                     ],
                   ),
                 ),
-              ),
-              pw.SizedBox(height: 36),
-              pw.Align(
-                alignment: pw.Alignment.centerRight,
-                child: pw.Column(
-                  crossAxisAlignment: pw.CrossAxisAlignment.end,
-                  children: [
-                    pw.Text(
-                      'طريقة الدفع: نقداً',
-                      style: pw.TextStyle(
-                        fontSize: 9,
-                        color: PdfColors.grey700,
-                      ),
-                    ),
-                    pw.SizedBox(height: 3),
-                    pw.Text(
-                      'شكراً لاستخدامك بريستو',
-                      style: pw.TextStyle(
-                        fontSize: 9,
-                        color: PdfColors.grey700,
-                      ),
-                    ),
-                    pw.SizedBox(height: 3),
-                    pw.Text(
-                      'تم استلام الطلب في $dateStr، ${inv.timeText}',
-                      style: pw.TextStyle(
-                        fontSize: 8.5,
-                        color: PdfColors.grey600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+              ],
+            ),
           );
         },
       ),
@@ -387,8 +315,9 @@ pw.Widget _totalRow(
   double size = 9.5,
 }) {
   final color = muted ? PdfColors.grey700 : PdfColors.black;
-  return _rtlRow(
+  return pw.Row(
     mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+    textDirection: pw.TextDirection.rtl,
     children: [
       pw.Text(
         label,

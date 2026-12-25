@@ -49,8 +49,11 @@ class RotationService {
     required double deliveryFee,
     required List<MenuItem> menu,
     required bool includeDeliveryInBudget,
+    int maxDistinctItemsPerInvoice = 6,
   }) {
-    if (nightDays.isEmpty || menu.isEmpty) return [];
+    final activeMenu = menu.where((m) => m.enabledForDistribution && m.price > 0).toList();
+    if (nightDays.isEmpty || activeMenu.isEmpty) return [];
+
     final rnd = Random(DateTime.now().millisecondsSinceEpoch);
     final n = nightDays.length;
 
@@ -70,7 +73,7 @@ class RotationService {
     final invoices = <GeneratedShiftInvoice>[];
     for (int i = 0; i < n; i++) {
       final target = dayTargets[i];
-      final lines = _buildLinesForTarget(target, menu, rnd);
+      final lines = _buildLinesForTarget(target, activeMenu, rnd, maxDistinctItemsPerInvoice);
       invoices.add(
         GeneratedShiftInvoice(
           date: nightDays[i],
@@ -84,15 +87,20 @@ class RotationService {
     return invoices;
   }
 
-  static List<InvoiceLine> _buildLinesForTarget(int target, List<MenuItem> menu, Random rnd) {
+  static List<InvoiceLine> _buildLinesForTarget(
+    int target,
+    List<MenuItem> menu,
+    Random rnd,
+    int maxDistinct,
+  ) {
     final counts = <String, int>{};
     int current = 0;
 
     final shuffled = List<MenuItem>.from(menu)..shuffle(rnd);
-    final pool = shuffled.take(min(5, shuffled.length)).toList();
+    final pool = shuffled.take(min(maxDistinct, shuffled.length)).toList();
 
     for (final item in pool) {
-      final priceInt = item.price.round();
+      final priceInt = max(1, item.price.round());
       if (current + priceInt <= target) {
         counts[item.name] = (counts[item.name] ?? 0) + 1;
         current += priceInt;
@@ -100,14 +108,14 @@ class RotationService {
     }
 
     int guard = 0;
-    while (current < target && guard < 200) {
+    while (current < target && guard < 300) {
       guard++;
       final diff = target - current;
-      final candidates = menu.where((m) => m.price.round() <= diff).toList();
+      final candidates = menu.where((m) => max(1, m.price.round()) <= diff).toList();
       if (candidates.isEmpty) break;
       final pick = candidates[rnd.nextInt(candidates.length)];
       counts[pick.name] = (counts[pick.name] ?? 0) + 1;
-      current += pick.price.round();
+      current += max(1, pick.price.round());
     }
 
     final lines = <InvoiceLine>[];

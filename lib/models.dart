@@ -1,3 +1,7 @@
+/// Presto models — restaurants, menus and generated invoices.
+/// Rewritten clean: same business ideas, fresh code.
+
+/// تصنيف صنف في قائمة المطعم.
 enum ItemCategory { burger, sandwich, meal, side, drink }
 
 extension ItemCategoryLabel on ItemCategory {
@@ -17,6 +21,7 @@ extension ItemCategoryLabel on ItemCategory {
   }
 }
 
+/// صنف واحد في قائمة مطعم (قابل للتعديل من الشاشة).
 class MenuItem {
   String name;
   double price;
@@ -29,8 +34,16 @@ class MenuItem {
     this.category = ItemCategory.sandwich,
     this.enabledForDistribution = true,
   });
+
+  MenuItem copy() => MenuItem(
+    name: name,
+    price: price,
+    category: category,
+    enabledForDistribution: enabledForDistribution,
+  );
 }
 
+/// بيانات مطعم تظهر على رأس الفاتورة مع قائمته.
 class RestaurantProfile {
   final String receiptTitle;
   String name;
@@ -45,12 +58,13 @@ class RestaurantProfile {
   });
 }
 
+/// سطر صنف واحد داخل فاتورة مُولّدة.
 class InvoiceLine {
   final String name;
   final double price;
   final int quantity;
 
-  InvoiceLine({
+  const InvoiceLine({
     required this.name,
     required this.price,
     required this.quantity,
@@ -59,9 +73,12 @@ class InvoiceLine {
   double get subtotal => price * quantity;
 }
 
+/// فاتورة وردية واحدة ليوم عمل (ليل غالباً، أو استثنائية).
 class GeneratedShiftInvoice {
   final DateTime date;
   final String orderNumber;
+
+  /// وقت الطلب كنص (محفوظ للتوافق؛ الفاتورة تعرض التاريخ فقط).
   final String timeText;
   final double deliveryFee;
   final List<InvoiceLine> lines;
@@ -80,10 +97,11 @@ class GeneratedShiftInvoice {
     this.note,
   });
 
-  double get subtotal => lines.fold(0, (s, l) => s + l.subtotal);
+  double get subtotal => lines.fold(0.0, (sum, line) => sum + line.subtotal);
   double get total => subtotal + deliveryFee;
 }
 
+/// إعدادات فريق: نقطة مرجعية لحساب الروتيشن 2/2/2.
 class TeamConfig {
   String name;
   DateTime anchorDate;
@@ -96,25 +114,96 @@ class TeamConfig {
   });
 }
 
+/// أسماء الشهور العربية لعرض التاريخ في الواجهة والفاتورة.
+const List<String> arabicMonthNames = [
+  'يناير',
+  'فبراير',
+  'مارس',
+  'أبريل',
+  'مايو',
+  'يونيو',
+  'يوليو',
+  'أغسطس',
+  'سبتمبر',
+  'أكتوبر',
+  'نوفمبر',
+  'ديسمبر',
+];
+
+/// مطعم افتراضي لفاتورة يدوية لم تُختر لها قائمة مطعم.
+RestaurantProfile fallbackRestaurant() => RestaurantProfile(
+  receiptTitle: 'فاتورة طلب',
+  name: 'مطعم بريستو',
+  address: 'طرابلس، ليبيا — شارع الجمهورية',
+  menu: const [],
+);
+
+/// نسخة عميقة قابلة للتعديل من المطاعم الافتراضية.
+List<RestaurantProfile> freshDefaultRestaurants() => [
+  for (final r in defaultRestaurants)
+    RestaurantProfile(
+      receiptTitle: r.receiptTitle,
+      name: r.name,
+      address: r.address,
+      menu: [for (final m in r.menu) m.copy()],
+    ),
+];
+
 final List<RestaurantProfile> defaultRestaurants = [
   RestaurantProfile(
     receiptTitle: 'إيصال طلب بريستو',
     name: 'سبارو - السراج',
     address: 'السراج - طريق المواشي',
     menu: [
-      MenuItem(name: 'ساندوتش تويستر هالبينو', price: 17.0, category: ItemCategory.sandwich),
-      MenuItem(name: 'اكسترا فاير تشكن', price: 18.0, category: ItemCategory.sandwich),
-      MenuItem(name: 'تويستر ساندوتش - تورتيلا', price: 15.0, category: ItemCategory.sandwich),
-      MenuItem(name: 'ساندوتش اسكالوب - خبزة', price: 18.0, category: ItemCategory.sandwich),
-      MenuItem(name: 'فاهيتا دجاج - خبزة', price: 17.0, category: ItemCategory.sandwich),
-      MenuItem(name: 'ساندوتش اكسترا فاير مشوي', price: 19.0, category: ItemCategory.sandwich),
-      MenuItem(name: 'فاهيتا دجاج - تورتيلا', price: 17.0, category: ItemCategory.sandwich),
-      MenuItem(name: 'برجر دجاج مشوي - دبل', price: 18.0, category: ItemCategory.burger),
+      MenuItem(
+        name: 'ساندوتش تويستر هالبينو',
+        price: 17.0,
+        category: ItemCategory.sandwich,
+      ),
+      MenuItem(
+        name: 'اكسترا فاير تشكن',
+        price: 18.0,
+        category: ItemCategory.sandwich,
+      ),
+      MenuItem(
+        name: 'تويستر ساندوتش - تورتيلا',
+        price: 15.0,
+        category: ItemCategory.sandwich,
+      ),
+      MenuItem(
+        name: 'ساندوتش اسكالوب - خبزة',
+        price: 18.0,
+        category: ItemCategory.sandwich,
+      ),
+      MenuItem(
+        name: 'فاهيتا دجاج - خبزة',
+        price: 17.0,
+        category: ItemCategory.sandwich,
+      ),
+      MenuItem(
+        name: 'ساندوتش اكسترا فاير مشوي',
+        price: 19.0,
+        category: ItemCategory.sandwich,
+      ),
+      MenuItem(
+        name: 'فاهيتا دجاج - تورتيلا',
+        price: 17.0,
+        category: ItemCategory.sandwich,
+      ),
+      MenuItem(
+        name: 'برجر دجاج مشوي - دبل',
+        price: 18.0,
+        category: ItemCategory.burger,
+      ),
       MenuItem(name: 'برجر ماشروم', price: 17.0, category: ItemCategory.burger),
       MenuItem(name: 'دبل زنجر', price: 18.0, category: ItemCategory.burger),
       MenuItem(name: 'كلاسيك برجر', price: 16.0, category: ItemCategory.burger),
       MenuItem(name: 'برجر عربي', price: 17.0, category: ItemCategory.burger),
-      MenuItem(name: 'هاليبينو برجر', price: 16.0, category: ItemCategory.burger),
+      MenuItem(
+        name: 'هاليبينو برجر',
+        price: 16.0,
+        category: ItemCategory.burger,
+      ),
     ],
   ),
   RestaurantProfile(
@@ -122,25 +211,81 @@ final List<RestaurantProfile> defaultRestaurants = [
     name: 'العاصمة - السراج',
     address: 'السراج - طرابلس',
     menu: [
-      MenuItem(name: 'ساندوتش اسكالوب مقلي - فطيرة', price: 20.0, category: ItemCategory.sandwich),
-      MenuItem(name: 'اسكالوب مقلي بالجبنة - فطيرة', price: 21.0, category: ItemCategory.sandwich),
-      MenuItem(name: 'اسكالوب جامبو - فطيرة', price: 25.0, category: ItemCategory.sandwich),
-      MenuItem(name: 'تشكن بانيه - دبل', price: 20.0, category: ItemCategory.sandwich),
-      MenuItem(name: 'ساندوتش تويستر', price: 22.0, category: ItemCategory.sandwich),
-      MenuItem(name: 'ساندوتش مايتي زنجر', price: 24.0, category: ItemCategory.sandwich),
-      MenuItem(name: 'ساندوتش لافينو', price: 23.0, category: ItemCategory.sandwich),
-      MenuItem(name: 'ساندوتش تويستر - بوكس', price: 25.0, category: ItemCategory.sandwich),
-      MenuItem(name: 'ساندوتش فاهيتا دجاج وطني', price: 18.0, category: ItemCategory.sandwich),
+      MenuItem(
+        name: 'ساندوتش اسكالوب مقلي - فطيرة',
+        price: 20.0,
+        category: ItemCategory.sandwich,
+      ),
+      MenuItem(
+        name: 'اسكالوب مقلي بالجبنة - فطيرة',
+        price: 21.0,
+        category: ItemCategory.sandwich,
+      ),
+      MenuItem(
+        name: 'اسكالوب جامبو - فطيرة',
+        price: 25.0,
+        category: ItemCategory.sandwich,
+      ),
+      MenuItem(
+        name: 'تشكن بانيه - دبل',
+        price: 20.0,
+        category: ItemCategory.sandwich,
+      ),
+      MenuItem(
+        name: 'ساندوتش تويستر',
+        price: 22.0,
+        category: ItemCategory.sandwich,
+      ),
+      MenuItem(
+        name: 'ساندوتش مايتي زنجر',
+        price: 24.0,
+        category: ItemCategory.sandwich,
+      ),
+      MenuItem(
+        name: 'ساندوتش لافينو',
+        price: 23.0,
+        category: ItemCategory.sandwich,
+      ),
+      MenuItem(
+        name: 'ساندوتش تويستر - بوكس',
+        price: 25.0,
+        category: ItemCategory.sandwich,
+      ),
+      MenuItem(
+        name: 'ساندوتش فاهيتا دجاج وطني',
+        price: 18.0,
+        category: ItemCategory.sandwich,
+      ),
       MenuItem(name: 'بيتزا دجاج', price: 27.0, category: ItemCategory.meal),
       MenuItem(name: 'بيتزا تن', price: 22.0, category: ItemCategory.meal),
-      MenuItem(name: 'بيتزا فقاع و تن', price: 23.0, category: ItemCategory.meal),
+      MenuItem(
+        name: 'بيتزا فقاع و تن',
+        price: 23.0,
+        category: ItemCategory.meal,
+      ),
       MenuItem(name: 'بيتزا خضروات', price: 22.0, category: ItemCategory.meal),
-      MenuItem(name: 'برجر فرن لحم - دبل', price: 31.0, category: ItemCategory.burger),
-      MenuItem(name: 'برجر فرن دجاج - دبل', price: 26.0, category: ItemCategory.burger),
-      MenuItem(name: 'ليباني اسكالوب', price: 29.0, category: ItemCategory.meal),
+      MenuItem(
+        name: 'برجر فرن لحم - دبل',
+        price: 31.0,
+        category: ItemCategory.burger,
+      ),
+      MenuItem(
+        name: 'برجر فرن دجاج - دبل',
+        price: 26.0,
+        category: ItemCategory.burger,
+      ),
+      MenuItem(
+        name: 'ليباني اسكالوب',
+        price: 29.0,
+        category: ItemCategory.meal,
+      ),
       MenuItem(name: 'ليباني دجاج', price: 29.0, category: ItemCategory.meal),
       MenuItem(name: 'كالزوني دجاج', price: 27.0, category: ItemCategory.meal),
-      MenuItem(name: 'باقيت كبدة', price: 32.0, category: ItemCategory.sandwich),
+      MenuItem(
+        name: 'باقيت كبدة',
+        price: 32.0,
+        category: ItemCategory.sandwich,
+      ),
       MenuItem(name: 'مقلوبة كبدة', price: 29.0, category: ItemCategory.meal),
     ],
   ),
@@ -149,15 +294,51 @@ final List<RestaurantProfile> defaultRestaurants = [
     name: 'لوس اندلس - السراج',
     address: 'السراج - طرابلس',
     menu: [
-      MenuItem(name: 'كاليفورنيا برجر', price: 20.0, category: ItemCategory.burger),
-      MenuItem(name: 'برجر سلوبي جو مفروم لحم بالجبنة', price: 19.0, category: ItemCategory.burger),
-      MenuItem(name: 'برجر تشكن اريبيا', price: 15.0, category: ItemCategory.burger),
-      MenuItem(name: 'برجر تشكن اريبيا بالجبنة', price: 16.0, category: ItemCategory.burger),
-      MenuItem(name: 'برجر تشيزي نقي', price: 20.0, category: ItemCategory.burger),
-      MenuItem(name: 'تريبوليتانيا برجر - دبل', price: 32.0, category: ItemCategory.burger),
-      MenuItem(name: 'برجر سلوبي جو مفروم لحم بالبيض والجبنة', price: 20.0, category: ItemCategory.burger),
-      MenuItem(name: 'برجر اورجينال تشيز', price: 20.0, category: ItemCategory.burger),
-      MenuItem(name: 'برجر اورجينال تشيز - دبل', price: 30.0, category: ItemCategory.burger),
+      MenuItem(
+        name: 'كاليفورنيا برجر',
+        price: 20.0,
+        category: ItemCategory.burger,
+      ),
+      MenuItem(
+        name: 'برجر سلوبي جو مفروم لحم بالجبنة',
+        price: 19.0,
+        category: ItemCategory.burger,
+      ),
+      MenuItem(
+        name: 'برجر تشكن اريبيا',
+        price: 15.0,
+        category: ItemCategory.burger,
+      ),
+      MenuItem(
+        name: 'برجر تشكن اريبيا بالجبنة',
+        price: 16.0,
+        category: ItemCategory.burger,
+      ),
+      MenuItem(
+        name: 'برجر تشيزي نقي',
+        price: 20.0,
+        category: ItemCategory.burger,
+      ),
+      MenuItem(
+        name: 'تريبوليتانيا برجر - دبل',
+        price: 32.0,
+        category: ItemCategory.burger,
+      ),
+      MenuItem(
+        name: 'برجر سلوبي جو مفروم لحم بالبيض والجبنة',
+        price: 20.0,
+        category: ItemCategory.burger,
+      ),
+      MenuItem(
+        name: 'برجر اورجينال تشيز',
+        price: 20.0,
+        category: ItemCategory.burger,
+      ),
+      MenuItem(
+        name: 'برجر اورجينال تشيز - دبل',
+        price: 30.0,
+        category: ItemCategory.burger,
+      ),
     ],
   ),
   RestaurantProfile(
@@ -165,20 +346,68 @@ final List<RestaurantProfile> defaultRestaurants = [
     name: 'مطبخ بريمو - السراج',
     address: 'السراج - طرابلس',
     menu: [
-      MenuItem(name: 'وجبة كسكسي مسقي لحم قعود', price: 40.0, category: ItemCategory.meal),
-      MenuItem(name: 'وجبة رشدة مسقية دجاج', price: 30.0, category: ItemCategory.meal),
-      MenuItem(name: 'وجبة ارز بالخلطه دجاج', price: 35.0, category: ItemCategory.meal),
-      MenuItem(name: 'وجبة فتات دجاج', price: 30.0, category: ItemCategory.meal),
-      MenuItem(name: 'وجبة فتات لحم قعود', price: 40.0, category: ItemCategory.meal),
-      MenuItem(name: 'وجبة رشدة مسقية لحم قعود', price: 40.0, category: ItemCategory.meal),
-      MenuItem(name: 'وجبة ارز مسقي لحم قعود', price: 40.0, category: ItemCategory.meal),
-      MenuItem(name: 'وجبة ارز مسقي دجاج', price: 30.0, category: ItemCategory.meal),
-      MenuItem(name: 'وجبة كسكسي مسقي دجاج', price: 30.0, category: ItemCategory.meal),
-      MenuItem(name: 'قعد كسكسي مسقي', price: 60.0, category: ItemCategory.meal),
+      MenuItem(
+        name: 'وجبة كسكسي مسقي لحم قعود',
+        price: 40.0,
+        category: ItemCategory.meal,
+      ),
+      MenuItem(
+        name: 'وجبة رشدة مسقية دجاج',
+        price: 30.0,
+        category: ItemCategory.meal,
+      ),
+      MenuItem(
+        name: 'وجبة ارز بالخلطه دجاج',
+        price: 35.0,
+        category: ItemCategory.meal,
+      ),
+      MenuItem(
+        name: 'وجبة فتات دجاج',
+        price: 30.0,
+        category: ItemCategory.meal,
+      ),
+      MenuItem(
+        name: 'وجبة فتات لحم قعود',
+        price: 40.0,
+        category: ItemCategory.meal,
+      ),
+      MenuItem(
+        name: 'وجبة رشدة مسقية لحم قعود',
+        price: 40.0,
+        category: ItemCategory.meal,
+      ),
+      MenuItem(
+        name: 'وجبة ارز مسقي لحم قعود',
+        price: 40.0,
+        category: ItemCategory.meal,
+      ),
+      MenuItem(
+        name: 'وجبة ارز مسقي دجاج',
+        price: 30.0,
+        category: ItemCategory.meal,
+      ),
+      MenuItem(
+        name: 'وجبة كسكسي مسقي دجاج',
+        price: 30.0,
+        category: ItemCategory.meal,
+      ),
+      MenuItem(
+        name: 'قعد كسكسي مسقي',
+        price: 60.0,
+        category: ItemCategory.meal,
+      ),
       MenuItem(name: 'قعد فتات', price: 60.0, category: ItemCategory.meal),
       MenuItem(name: 'قعد ارز مسقي', price: 60.0, category: ItemCategory.meal),
-      MenuItem(name: 'وجبة ارز بالخلطة', price: 21.0, category: ItemCategory.meal),
-      MenuItem(name: 'وجبة رشدة مسقية لحم خروف', price: 50.0, category: ItemCategory.meal),
+      MenuItem(
+        name: 'وجبة ارز بالخلطة',
+        price: 21.0,
+        category: ItemCategory.meal,
+      ),
+      MenuItem(
+        name: 'وجبة رشدة مسقية لحم خروف',
+        price: 50.0,
+        category: ItemCategory.meal,
+      ),
     ],
   ),
   RestaurantProfile(
@@ -186,21 +415,81 @@ final List<RestaurantProfile> defaultRestaurants = [
     name: 'فروج الزين - جنزور',
     address: 'جنزور - طرابلس',
     menu: [
-      MenuItem(name: 'بوكس شاورما عربي دجاج حجم صغير', price: 21.0, category: ItemCategory.meal),
-      MenuItem(name: 'صحن شاورما دجاج جوسي', price: 24.0, category: ItemCategory.meal),
-      MenuItem(name: 'شاورما دجاج - فطيرة', price: 14.0, category: ItemCategory.sandwich),
-      MenuItem(name: 'وجبة فتة شاورما دجاج', price: 23.0, category: ItemCategory.meal),
-      MenuItem(name: 'ساندوتش تشكن تويستر', price: 20.0, category: ItemCategory.sandwich),
-      MenuItem(name: 'تاكوس دجاج مقلي', price: 25.0, category: ItemCategory.sandwich),
-      MenuItem(name: 'ساندوتش تشكن اسكالوب', price: 21.0, category: ItemCategory.sandwich),
-      MenuItem(name: 'ساندوتش تشكن كرسبي', price: 19.0, category: ItemCategory.sandwich),
-      MenuItem(name: 'وجبة دجاجة محمرة كاملة', price: 65.0, category: ItemCategory.meal),
-      MenuItem(name: 'وجبة ربع دجاجة محمرة', price: 23.0, category: ItemCategory.meal),
-      MenuItem(name: 'وجبة نصف دجاجة محمرة', price: 36.0, category: ItemCategory.meal),
-      MenuItem(name: 'وجبة ستربس - 5 قطع', price: 45.0, category: ItemCategory.meal),
-      MenuItem(name: 'وجبة اسكالوب مقلي - شريحتين', price: 25.0, category: ItemCategory.meal),
-      MenuItem(name: 'وجبة بروستد - 5 قطع', price: 65.0, category: ItemCategory.meal),
-      MenuItem(name: 'وجبة بروستد - 3 قطع', price: 40.0, category: ItemCategory.meal),
+      MenuItem(
+        name: 'بوكس شاورما عربي دجاج حجم صغير',
+        price: 21.0,
+        category: ItemCategory.meal,
+      ),
+      MenuItem(
+        name: 'صحن شاورما دجاج جوسي',
+        price: 24.0,
+        category: ItemCategory.meal,
+      ),
+      MenuItem(
+        name: 'شاورما دجاج - فطيرة',
+        price: 14.0,
+        category: ItemCategory.sandwich,
+      ),
+      MenuItem(
+        name: 'وجبة فتة شاورما دجاج',
+        price: 23.0,
+        category: ItemCategory.meal,
+      ),
+      MenuItem(
+        name: 'ساندوتش تشكن تويستر',
+        price: 20.0,
+        category: ItemCategory.sandwich,
+      ),
+      MenuItem(
+        name: 'تاكوس دجاج مقلي',
+        price: 25.0,
+        category: ItemCategory.sandwich,
+      ),
+      MenuItem(
+        name: 'ساندوتش تشكن اسكالوب',
+        price: 21.0,
+        category: ItemCategory.sandwich,
+      ),
+      MenuItem(
+        name: 'ساندوتش تشكن كرسبي',
+        price: 19.0,
+        category: ItemCategory.sandwich,
+      ),
+      MenuItem(
+        name: 'وجبة دجاجة محمرة كاملة',
+        price: 65.0,
+        category: ItemCategory.meal,
+      ),
+      MenuItem(
+        name: 'وجبة ربع دجاجة محمرة',
+        price: 23.0,
+        category: ItemCategory.meal,
+      ),
+      MenuItem(
+        name: 'وجبة نصف دجاجة محمرة',
+        price: 36.0,
+        category: ItemCategory.meal,
+      ),
+      MenuItem(
+        name: 'وجبة ستربس - 5 قطع',
+        price: 45.0,
+        category: ItemCategory.meal,
+      ),
+      MenuItem(
+        name: 'وجبة اسكالوب مقلي - شريحتين',
+        price: 25.0,
+        category: ItemCategory.meal,
+      ),
+      MenuItem(
+        name: 'وجبة بروستد - 5 قطع',
+        price: 65.0,
+        category: ItemCategory.meal,
+      ),
+      MenuItem(
+        name: 'وجبة بروستد - 3 قطع',
+        price: 40.0,
+        category: ItemCategory.meal,
+      ),
     ],
   ),
   RestaurantProfile(
@@ -208,7 +497,11 @@ final List<RestaurantProfile> defaultRestaurants = [
     name: 'بيتزا المختار - جنزور',
     address: 'جنزور - طرابلس',
     menu: [
-      MenuItem(name: 'بيتزا المختار تن', price: 10.0, category: ItemCategory.meal),
+      MenuItem(
+        name: 'بيتزا المختار تن',
+        price: 10.0,
+        category: ItemCategory.meal,
+      ),
     ],
   ),
   RestaurantProfile(
@@ -217,35 +510,119 @@ final List<RestaurantProfile> defaultRestaurants = [
     address: 'طريق المواشي - السراج',
     menu: [
       MenuItem(name: 'كسكسي دجاج', price: 28.0, category: ItemCategory.meal),
-      MenuItem(name: 'رز دجاج بورديم', price: 28.0, category: ItemCategory.meal),
+      MenuItem(
+        name: 'رز دجاج بورديم',
+        price: 28.0,
+        category: ItemCategory.meal,
+      ),
       MenuItem(name: 'رشته بدجاج', price: 28.0, category: ItemCategory.meal),
-      MenuItem(name: 'مكرونه صالصة دجاج', price: 28.0, category: ItemCategory.meal),
-      MenuItem(name: 'رز كبسة بدجاج بورديم', price: 28.0, category: ItemCategory.meal),
-      MenuItem(name: 'مكرونه جاريه بدجاج', price: 28.0, category: ItemCategory.meal),
-      MenuItem(name: 'وجبات دجاج محمر', price: 28.0, category: ItemCategory.meal),
-      MenuItem(name: 'وجبات بورديم دجاج', price: 28.0, category: ItemCategory.meal),
-      MenuItem(name: 'وجبات دجاج مشوي', price: 28.0, category: ItemCategory.meal),
-      MenuItem(name: 'كسكسي لحم خروف وطني', price: 35.0, category: ItemCategory.meal),
-      MenuItem(name: 'رز بلحم الخروف', price: 35.0, category: ItemCategory.meal),
-      MenuItem(name: 'رشته باللحم الخروف', price: 35.0, category: ItemCategory.meal),
-      MenuItem(name: 'مكرونه صالصة لحم', price: 35.0, category: ItemCategory.meal),
-      MenuItem(name: 'رز بلاو كبدة ومكسرات', price: 35.0, category: ItemCategory.meal),
+      MenuItem(
+        name: 'مكرونه صالصة دجاج',
+        price: 28.0,
+        category: ItemCategory.meal,
+      ),
+      MenuItem(
+        name: 'رز كبسة بدجاج بورديم',
+        price: 28.0,
+        category: ItemCategory.meal,
+      ),
+      MenuItem(
+        name: 'مكرونه جاريه بدجاج',
+        price: 28.0,
+        category: ItemCategory.meal,
+      ),
+      MenuItem(
+        name: 'وجبات دجاج محمر',
+        price: 28.0,
+        category: ItemCategory.meal,
+      ),
+      MenuItem(
+        name: 'وجبات بورديم دجاج',
+        price: 28.0,
+        category: ItemCategory.meal,
+      ),
+      MenuItem(
+        name: 'وجبات دجاج مشوي',
+        price: 28.0,
+        category: ItemCategory.meal,
+      ),
+      MenuItem(
+        name: 'كسكسي لحم خروف وطني',
+        price: 35.0,
+        category: ItemCategory.meal,
+      ),
+      MenuItem(
+        name: 'رز بلحم الخروف',
+        price: 35.0,
+        category: ItemCategory.meal,
+      ),
+      MenuItem(
+        name: 'رشته باللحم الخروف',
+        price: 35.0,
+        category: ItemCategory.meal,
+      ),
+      MenuItem(
+        name: 'مكرونه صالصة لحم',
+        price: 35.0,
+        category: ItemCategory.meal,
+      ),
+      MenuItem(
+        name: 'رز بلاو كبدة ومكسرات',
+        price: 35.0,
+        category: ItemCategory.meal,
+      ),
       MenuItem(name: 'رز برياني', price: 35.0, category: ItemCategory.meal),
-      MenuItem(name: 'رز كبسة بلحم الخروف', price: 35.0, category: ItemCategory.meal),
-      MenuItem(name: 'مكرونه جاريه بالحم', price: 35.0, category: ItemCategory.meal),
-      MenuItem(name: 'وجبات لحم مغموم', price: 35.0, category: ItemCategory.meal),
-      MenuItem(name: 'وجبات حمام محشي', price: 35.0, category: ItemCategory.meal),
+      MenuItem(
+        name: 'رز كبسة بلحم الخروف',
+        price: 35.0,
+        category: ItemCategory.meal,
+      ),
+      MenuItem(
+        name: 'مكرونه جاريه بالحم',
+        price: 35.0,
+        category: ItemCategory.meal,
+      ),
+      MenuItem(
+        name: 'وجبات لحم مغموم',
+        price: 35.0,
+        category: ItemCategory.meal,
+      ),
+      MenuItem(
+        name: 'وجبات حمام محشي',
+        price: 35.0,
+        category: ItemCategory.meal,
+      ),
       MenuItem(name: 'كسكسي بالحوت', price: 45.0, category: ItemCategory.meal),
-      MenuItem(name: 'وجبات سمك حوت مشوي', price: 45.0, category: ItemCategory.meal),
-      MenuItem(name: 'وجبات سمك مقلي', price: 45.0, category: ItemCategory.meal),
-      MenuItem(name: 'طبيخة فواكه البحر', price: 45.0, category: ItemCategory.meal),
-      MenuItem(name: 'كسكسي بالعصبان الوطني', price: 65.0, category: ItemCategory.meal),
+      MenuItem(
+        name: 'وجبات سمك حوت مشوي',
+        price: 45.0,
+        category: ItemCategory.meal,
+      ),
+      MenuItem(
+        name: 'وجبات سمك مقلي',
+        price: 45.0,
+        category: ItemCategory.meal,
+      ),
+      MenuItem(
+        name: 'طبيخة فواكه البحر',
+        price: 45.0,
+        category: ItemCategory.meal,
+      ),
+      MenuItem(
+        name: 'كسكسي بالعصبان الوطني',
+        price: 65.0,
+        category: ItemCategory.meal,
+      ),
       MenuItem(name: 'رز بالعصبان', price: 65.0, category: ItemCategory.meal),
       MenuItem(name: 'رشته بالعصبان', price: 65.0, category: ItemCategory.meal),
       MenuItem(name: 'رز بالخضره', price: 30.0, category: ItemCategory.meal),
       MenuItem(name: 'كسكسي بالخضرا', price: 30.0, category: ItemCategory.meal),
       MenuItem(name: 'رشته بالخضرا', price: 30.0, category: ItemCategory.meal),
-      MenuItem(name: 'مكرونه صالصة بلاجبان', price: 30.0, category: ItemCategory.meal),
+      MenuItem(
+        name: 'مكرونه صالصة بلاجبان',
+        price: 30.0,
+        category: ItemCategory.meal,
+      ),
     ],
   ),
 ];

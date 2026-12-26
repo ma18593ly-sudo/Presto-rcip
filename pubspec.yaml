@@ -1,5 +1,5 @@
 name: presto_rcip
-description: "Presto invoice and receipt generator."
+description: "Presto — rotation 2/2/2, monthly budget distribution and Arabic PDF invoices."
 publish_to: "none"
 version: 1.0.0+1
 

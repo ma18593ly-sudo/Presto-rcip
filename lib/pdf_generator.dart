@@ -156,15 +156,16 @@ pw.Page _invoicePage({
           // بيانات الطلب والعميل.
           pw.Table(
             columnWidths: const {
-              0: pw.FlexColumnWidth(5.4),
-              1: pw.FlexColumnWidth(4.6),
+              0: pw.FlexColumnWidth(4.4),
+              1: pw.FlexColumnWidth(1.2),
+              2: pw.FlexColumnWidth(4.4),
             },
             children: [
               pw.TableRow(
                 verticalAlignment: pw.TableCellVerticalAlignment.top,
                 children: [
                   pw.Row(
-                    mainAxisAlignment: pw.MainAxisAlignment.start,
+                    mainAxisAlignment: pw.MainAxisAlignment.end,
                     crossAxisAlignment: pw.CrossAxisAlignment.start,
                     children: [
                       pw.Column(
@@ -211,8 +212,9 @@ pw.Page _invoicePage({
                       ),
                     ],
                   ),
+                  pw.SizedBox(),
                   pw.Column(
-                    crossAxisAlignment: pw.CrossAxisAlignment.end,
+                    crossAxisAlignment: pw.CrossAxisAlignment.start,
                     children: [
                       pw.Text(
                         'تفاصيل العميل',

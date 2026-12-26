@@ -41,6 +41,26 @@ class MenuItem {
     category: category,
     enabledForDistribution: enabledForDistribution,
   );
+
+  Map<String, dynamic> toJson() => {
+    'name': name,
+    'price': price,
+    'category': category.name,
+    'enabled': enabledForDistribution,
+  };
+
+  factory MenuItem.fromJson(Map<String, dynamic> json) {
+    ItemCategory category = ItemCategory.sandwich;
+    for (final value in ItemCategory.values) {
+      if (value.name == json['category']) category = value;
+    }
+    return MenuItem(
+      name: (json['name'] ?? '').toString(),
+      price: (json['price'] is num) ? (json['price'] as num).toDouble() : 0,
+      category: category,
+      enabledForDistribution: json['enabled'] != false,
+    );
+  }
 }
 
 /// بيانات مطعم تظهر على رأس الفاتورة مع قائمته.
@@ -56,6 +76,31 @@ class RestaurantProfile {
     required this.address,
     required this.menu,
   });
+
+  Map<String, dynamic> toJson() => {
+    'receiptTitle': receiptTitle,
+    'name': name,
+    'address': address,
+    'menu': menu.map((item) => item.toJson()).toList(),
+  };
+
+  factory RestaurantProfile.fromJson(Map<String, dynamic> json) {
+    final rawMenu = json['menu'];
+    final items = <MenuItem>[];
+    if (rawMenu is List) {
+      for (final entry in rawMenu) {
+        if (entry is Map) {
+          items.add(MenuItem.fromJson(Map<String, dynamic>.from(entry)));
+        }
+      }
+    }
+    return RestaurantProfile(
+      receiptTitle: (json['receiptTitle'] ?? 'إيصال طلب بريستو').toString(),
+      name: (json['name'] ?? '').toString(),
+      address: (json['address'] ?? '').toString(),
+      menu: items,
+    );
+  }
 }
 
 /// سطر صنف واحد داخل فاتورة مُولّدة.

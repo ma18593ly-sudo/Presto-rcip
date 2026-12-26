@@ -10,6 +10,7 @@ import 'package:printing/printing.dart';
 import 'models.dart';
 import 'pdf_generator.dart';
 import 'rotation_service.dart';
+import 'storage_service.dart';
 
 void main() => runApp(const PrestoApp());
 
@@ -35,14 +36,32 @@ class PrestoApp extends StatelessWidget {
 
 /// بيانات مشتركة تمرّر بين الشاشات (مطاعم قابلة للتعديل + عميل).
 class AppState {
-  final List<RestaurantProfile> restaurants = freshDefaultRestaurants();
+  List<RestaurantProfile> restaurants = freshDefaultRestaurants();
   String customerName = 'محمد شاويش';
   String customerPhone = '0912345678';
-  final TeamConfig team = TeamConfig(
+  TeamConfig team = TeamConfig(
     name: 'الفريق',
     anchorDate: RotationService.defaultAnchorDate,
     anchorSlot: RotationService.defaultAnchorSlot,
   );
+  bool loaded = false;
+
+  Future<void> load() async {
+    restaurants = await StorageService.loadRestaurants();
+    final customer = await StorageService.loadCustomer();
+    customerName = customer['name'] ?? customerName;
+    customerPhone = customer['phone'] ?? customerPhone;
+    final savedTeam = await StorageService.loadTeam();
+    if (savedTeam != null) team = savedTeam;
+    loaded = true;
+  }
+
+  /// حفظ فوري بعد أي تعديل على المطاعم أو القوائم أو العميل أو الفريق.
+  Future<void> save() async {
+    await StorageService.saveRestaurants(restaurants);
+    await StorageService.saveCustomer(customerName, customerPhone);
+    await StorageService.saveTeam(team);
+  }
 }
 
 class HomeShell extends StatefulWidget {
@@ -57,7 +76,29 @@ class _HomeShellState extends State<HomeShell> {
   int _tab = 0;
 
   @override
+  void initState() {
+    super.initState();
+    _state.load().then((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
+    if (!_state.loaded) {
+      return const Scaffold(
+        body: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CircularProgressIndicator(),
+              SizedBox(height: 16),
+              Text('جارٍ تحميل بياناتك المحفوظة...'),
+            ],
+          ),
+        ),
+      );
+    }
     final pages = [
       RotationScreen(state: _state),
       RestaurantsScreen(state: _state),
@@ -156,6 +197,7 @@ class _RotationScreenState extends State<RotationScreen> {
     setState(() {
       _s.customerName = _customerCtrl.text.trim();
       _s.customerPhone = _phoneCtrl.text.trim();
+      _s.save();
       _invoices = RotationService.distributeMonthlyBudget(
         nightDays: days,
         monthlyTotalBudget: budget,
@@ -543,6 +585,7 @@ class _RestaurantsScreenState extends State<RestaurantsScreen> {
                     : nameCtrl.text.trim();
                 r.address = addressCtrl.text.trim();
               });
+              _s.save();
               Navigator.pop(ctx);
             },
             child: const Text('حفظ'),
@@ -595,6 +638,7 @@ class _RestaurantsScreenState extends State<RestaurantsScreen> {
                 item.name = nameCtrl.text.trim();
                 item.price = price;
               });
+              _s.save();
               Navigator.pop(ctx);
             },
             child: const Text('حفظ'),
@@ -644,6 +688,7 @@ class _RestaurantsScreenState extends State<RestaurantsScreen> {
               setState(() {
                 r.menu.add(MenuItem(name: nameCtrl.text.trim(), price: price));
               });
+              _s.save();
               Navigator.pop(ctx);
             },
             child: const Text('إضافة'),
@@ -727,9 +772,10 @@ class _RestaurantsScreenState extends State<RestaurantsScreen> {
                           children: [
                             Switch(
                               value: item.enabledForDistribution,
-                              onChanged: (v) => setState(
-                                () => item.enabledForDistribution = v,
-                              ),
+                              onChanged: (v) {
+                                setState(() => item.enabledForDistribution = v);
+                                _s.save();
+                              },
                             ),
                             IconButton(
                               tooltip: 'تعديل',
@@ -742,8 +788,10 @@ class _RestaurantsScreenState extends State<RestaurantsScreen> {
                                 Icons.delete_outline,
                                 color: Colors.red,
                               ),
-                              onPressed: () =>
-                                  setState(() => restaurant.menu.removeAt(i)),
+                              onPressed: () => setState(() {
+                                restaurant.menu.removeAt(i);
+                                _s.save();
+                              }),
                             ),
                           ],
                         ),

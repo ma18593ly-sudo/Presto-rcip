@@ -161,7 +161,6 @@ class _RotationScreenState extends State<RotationScreen> {
 
   /// المطاعم المشمولة في توليد الفترة/الشهر (بالاسم، محفوظة في الجلسة).
   Set<String> _includedRestaurants = {};
-  bool _includedInit = false;
 
   /// إعدادات الفاتورة الاستثنائية: مطعمها وتاريخها وقيمتها المستقلة.
   RestaurantProfile? _extraRestaurant;
@@ -183,20 +182,13 @@ class _RotationScreenState extends State<RotationScreen> {
     _extraDate = now;
   }
 
-  /// المطاعم المشمولة في التوليد: كل المطاعم ذات القائمة ما لم يلغِ المستخدم.
+  /// المطاعم المشمولة في التوليد: المشمولة المحفوظة، أو الكل إن لم يُختر شيء.
   List<RestaurantProfile> get _includedList {
-    if (!_includedInit) {
-      _includedRestaurants = {
-        for (final r in _s.restaurants)
-          if (r.menu.isNotEmpty) r.name,
-      };
-      _includedInit = true;
-    }
-    return _s.restaurants
-        .where(
-          (r) => _includedRestaurants.contains(r.name) && r.menu.isNotEmpty,
-        )
-        .toList();
+    final saved = _s.includedIds.toSet();
+    final all = _s.restaurants.where((r) => r.menu.isNotEmpty).toList();
+    if (saved.isEmpty) return all;
+    final picked = all.where((r) => saved.contains(r.id)).toList();
+    return picked.isEmpty ? all : picked;
   }
 
   @override
@@ -316,6 +308,47 @@ class _RotationScreenState extends State<RotationScreen> {
     });
     _generate();
     _snack('تم تحديث القوائم وإعادة توليد الفواتير.');
+  }
+
+  /// حفظ المطاعم المحددة الآن كمجموعة باسم، لتطبيقها لاحقاً بضغطة واحدة.
+  Future<void> _createGroup() async {
+    final ids = [for (final r in _includedList) r.id];
+    if (ids.isEmpty) return;
+    final nameCtrl = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('مجموعة مطاعم جديدة'),
+        content: TextField(
+          controller: nameCtrl,
+          decoration: const InputDecoration(
+            labelText: 'اسم المجموعة (مثل: مطاعم السراج)',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('إلغاء'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('حفظ المجموعة'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final name = nameCtrl.text.trim();
+    if (name.isEmpty) {
+      _snack('اكتب اسماً للمجموعة.', error: true);
+      return;
+    }
+    setState(() {
+      _s.groups.add(RestaurantGroup(name: name, restaurantIds: ids));
+    });
+    await _s.save();
+    if (mounted) _snack('تم حفظ مجموعة «$name» (${ids.length} مطعم).');
   }
 
   void _addExtra(bool dayShift) {
@@ -731,6 +764,42 @@ class _RotationScreenState extends State<RotationScreen> {
                     'المطاعم المشمولة في توليد الشهر/الفترة:',
                     style: TextStyle(fontWeight: FontWeight.bold),
                   ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      ActionChip(
+                        avatar: const Icon(Icons.done_all, size: 16),
+                        label: const Text('الكل'),
+                        onPressed: () => setState(() {
+                          _s.includedIds = [
+                            for (final r in _s.restaurants)
+                              if (r.menu.isNotEmpty) r.id,
+                          ];
+                          _s.save();
+                        }),
+                      ),
+                      for (final g in _s.groups)
+                        ActionChip(
+                          avatar: const Icon(Icons.folder_outlined, size: 16),
+                          label: Text(g.name),
+                          onPressed: () => setState(() {
+                            _s.includedIds = List<String>.from(g.restaurantIds);
+                            _s.save();
+                            _snack('طُبّقت مجموعة «${g.name}»');
+                          }),
+                        ),
+                      ActionChip(
+                        avatar: const Icon(
+                          Icons.create_new_folder_outlined,
+                          size: 16,
+                        ),
+                        label: const Text('مجموعة جديدة من المحدد'),
+                        onPressed: _includedList.isEmpty ? null : _createGroup,
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: 4),
                   for (final r in _s.restaurants.where(
                     (x) => x.menu.isNotEmpty,
@@ -740,13 +809,14 @@ class _RotationScreenState extends State<RotationScreen> {
                       dense: true,
                       title: Text(r.name),
                       subtitle: Text('${r.menu.length} صنف في القائمة'),
-                      value: _includedList.any((x) => x.name == r.name),
+                      value: _includedList.any((x) => x.id == r.id),
                       onChanged: (v) => setState(() {
                         if (v == true) {
-                          _includedRestaurants.add(r.name);
+                          _includedRestaurants.add(r.id);
                         } else {
-                          _includedRestaurants.remove(r.name);
+                          _includedRestaurants.remove(r.id);
                         }
+                        _s.save();
                       }),
                     ),
                   Text(
@@ -966,9 +1036,38 @@ class RestaurantsScreen extends StatefulWidget {
 
 class _RestaurantsScreenState extends State<RestaurantsScreen> {
   int _selected = 0;
+  final _searchCtrl = TextEditingController();
+  String _query = '';
 
   AppState get _s => widget.state;
 
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  /// المطاعم بعد تطبيق البحث (بالاسم أو العنوان).
+  List<RestaurantProfile> get _visible {
+    final q = _query.trim();
+    if (q.isEmpty) return _s.restaurants;
+    return _s.restaurants
+        .where(
+          (r) =>
+              r.name.contains(q) ||
+              r.address.contains(q) ||
+              r.menu.any((m) => m.name.contains(q)),
+        )
+        .toList();
+  }
+
+  void _snack(String msg) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(msg), backgroundColor: Colors.blueGrey.shade800),
+    );
+  }
+
+  /// تعديل اسم المطعم وعنوانه — يُحفظ فوراً ويبقى بعد الإغلاق.
   void _editRestaurant(RestaurantProfile r) {
     final nameCtrl = TextEditingController(text: r.name);
     final addressCtrl = TextEditingController(text: r.address);
@@ -996,20 +1095,140 @@ class _RestaurantsScreenState extends State<RestaurantsScreen> {
           ),
           ElevatedButton(
             onPressed: () {
+              final newName = nameCtrl.text.trim();
               setState(() {
-                r.name = nameCtrl.text.trim().isEmpty
-                    ? r.name
-                    : nameCtrl.text.trim();
+                if (newName.isNotEmpty) r.name = newName;
                 r.address = addressCtrl.text.trim();
               });
               _s.save();
               Navigator.pop(ctx);
+              _snack('تم حفظ اسم المطعم وعنوانه.');
             },
             child: const Text('حفظ'),
           ),
         ],
       ),
     );
+  }
+
+  /// إضافة مطعم جديد تماماً (اسم + عنوان + قائمة فارغة تضيف لها أصنافاً).
+  void _addRestaurant() {
+    final nameCtrl = TextEditingController();
+    final addressCtrl = TextEditingController();
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('مطعم جديد'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: nameCtrl,
+              decoration: const InputDecoration(labelText: 'اسم المطعم'),
+            ),
+            TextField(
+              controller: addressCtrl,
+              decoration: const InputDecoration(labelText: 'العنوان (اختياري)'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('إلغاء'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              final name = nameCtrl.text.trim();
+              if (name.isEmpty) {
+                ScaffoldMessenger.of(ctx).showSnackBar(
+                  const SnackBar(content: Text('اكتب اسم المطعم أولاً.')),
+                );
+                return;
+              }
+              final created = RestaurantProfile(
+                receiptTitle: 'إيصال طلب بريستو',
+                name: name,
+                address: addressCtrl.text.trim(),
+                menu: [],
+                id: 'r_${DateTime.now().microsecondsSinceEpoch}',
+              );
+              setState(() {
+                _s.restaurants.add(created);
+                _selected = _s.restaurants.indexOf(created);
+              });
+              _s.save();
+              Navigator.pop(ctx);
+              _snack('تمت إضافة «$name». أضف له أصنافاً من زر «صنف جديد».');
+            },
+            child: const Text('إضافة'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// حذف مطعم نهائياً (مع تأكيد)، وحذف معرّفه من المجموعات والاختيار.
+  Future<void> _deleteRestaurant(RestaurantProfile r) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('حذف «${r.name}»؟'),
+        content: const Text(
+          'سيُحذف المطعم وقائمته نهائياً من الجهاز، ويُزال من أي مجموعة محفوظة.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('إلغاء'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red.shade700,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('حذف نهائي'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() {
+      _s.restaurants.remove(r);
+      _s.includedIds.remove(r.id);
+      for (final g in _s.groups) {
+        g.restaurantIds.remove(r.id);
+      }
+      _selected = 0;
+    });
+    await _s.save();
+    if (mounted) _snack('تم حذف «${r.name}».');
+  }
+
+  /// حذف مجموعة مطاعم محفوظة (المطاعم نفسها تبقى).
+  Future<void> _deleteGroup(RestaurantGroup g) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('حذف مجموعة «${g.name}»؟'),
+        content: const Text('ستُحذف المجموعة فقط، والمطاعم نفسها تبقى كما هي.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('إلغاء'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('حذف'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _s.groups.remove(g));
+    await _s.save();
+    if (mounted) _snack('تم حذف مجموعة «${g.name}».');
   }
 
   void _editItem(MenuItem item) {
@@ -1118,8 +1337,29 @@ class _RestaurantsScreenState extends State<RestaurantsScreen> {
   @override
   Widget build(BuildContext context) {
     if (_s.restaurants.isEmpty) {
-      return const Scaffold(body: Center(child: Text('لا توجد مطاعم.')));
+      return Scaffold(
+        appBar: AppBar(
+          title: const Text('المطاعم والقوائم'),
+          backgroundColor: Colors.blueGrey.shade800,
+          foregroundColor: Colors.white,
+        ),
+        body: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('لا توجد مطاعم بعد.'),
+              const SizedBox(height: 12),
+              ElevatedButton.icon(
+                onPressed: _addRestaurant,
+                icon: const Icon(Icons.add),
+                label: const Text('إضافة مطعم'),
+              ),
+            ],
+          ),
+        ),
+      );
     }
+    final visible = _visible;
     _selected = _selected.clamp(0, _s.restaurants.length - 1);
     final restaurant = _s.restaurants[_selected];
 
@@ -1130,9 +1370,19 @@ class _RestaurantsScreenState extends State<RestaurantsScreen> {
         foregroundColor: Colors.white,
         actions: [
           IconButton(
-            tooltip: 'تعديل المطعم',
+            tooltip: 'إضافة مطعم جديد',
+            icon: const Icon(Icons.add_business_outlined),
+            onPressed: _addRestaurant,
+          ),
+          IconButton(
+            tooltip: 'تعديل اسم المطعم وعنوانه',
             icon: const Icon(Icons.edit_outlined),
             onPressed: () => _editRestaurant(restaurant),
+          ),
+          IconButton(
+            tooltip: 'حذف المطعم نهائياً',
+            icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+            onPressed: () => _deleteRestaurant(restaurant),
           ),
         ],
       ),
@@ -1143,19 +1393,69 @@ class _RestaurantsScreenState extends State<RestaurantsScreen> {
       ),
       body: Column(
         children: [
-          SizedBox(
-            height: 52,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              itemCount: _s.restaurants.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 8),
-              itemBuilder: (context, i) => ChoiceChip(
-                label: Text(_s.restaurants[i].name),
-                selected: i == _selected,
-                onSelected: (_) => setState(() => _selected = i),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: TextField(
+              controller: _searchCtrl,
+              decoration: const InputDecoration(
+                hintText: 'ابحث باسم مطعم أو صنف...',
+                prefixIcon: Icon(Icons.search),
+                border: OutlineInputBorder(),
+                isDense: true,
+              ),
+              onChanged: (v) => setState(() => _query = v),
+            ),
+          ),
+          if (_s.groups.isNotEmpty) ...[
+            SizedBox(
+              height: 44,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                children: [
+                  for (final g in _s.groups)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 8),
+                      child: InputChip(
+                        avatar: const Icon(Icons.folder_outlined, size: 16),
+                        label: Text(g.name),
+                        onPressed: () => setState(() {
+                          _s.includedIds = List<String>.from(g.restaurantIds);
+                          _s.save();
+                          _snack('طُبّقت مجموعة «${g.name}» على التوليد');
+                        }),
+                        onDeleted: () => _deleteGroup(g),
+                      ),
+                    ),
+                ],
               ),
             ),
+          ],
+          SizedBox(
+            height: 52,
+            child: visible.isEmpty
+                ? const Center(child: Text('لا نتائج مطابقة للبحث.'))
+                : ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    itemCount: visible.length,
+                    separatorBuilder: (_, __) => const SizedBox(width: 8),
+                    itemBuilder: (context, i) {
+                      final r = visible[i];
+                      final idx = _s.restaurants.indexOf(r);
+                      return ChoiceChip(
+                        label: Text(r.name),
+                        selected: idx == _selected,
+                        onSelected: (_) => setState(() => _selected = idx),
+                      );
+                    },
+                  ),
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),

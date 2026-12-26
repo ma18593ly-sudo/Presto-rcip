@@ -19,6 +19,8 @@ class StorageService {
   static const String _anchorIsoKey = 'presto_anchor_iso';
   static const String _anchorSlotKey = 'presto_anchor_slot';
   static const String _teamsKey = 'presto_teams_v1';
+  static const String _groupsKey = 'presto_restaurant_groups_v1';
+  static const String _includedIdsKey = 'presto_included_restaurant_ids';
 
   /// تحميل المطاعم المحفوظة، أو الافتراضية إن لم يوجد حفظ سابق.
   static Future<List<RestaurantProfile>> loadRestaurants() async {
@@ -156,6 +158,55 @@ class StorageService {
     } catch (_) {}
   }
 
+  /// مجموعات المطاعم المحفوظة باسمها (قد تكون فارغة أول مرة).
+  static Future<List<RestaurantGroup>> loadGroups() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_groupsKey);
+      if (raw == null || raw.trim().isEmpty) return [];
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return [];
+      return [
+        for (final entry in decoded)
+          if (entry is Map)
+            RestaurantGroup.fromJson(Map<String, dynamic>.from(entry)),
+      ];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  static Future<void> saveGroups(List<RestaurantGroup> groups) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        _groupsKey,
+        jsonEncode(groups.map((g) => g.toJson()).toList()),
+      );
+    } catch (_) {}
+  }
+
+  /// المطاعم المشمولة حالياً في التوليد (فارغة = الكل مشمول).
+  static Future<List<String>> loadIncludedIds() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_includedIdsKey);
+      if (raw == null || raw.trim().isEmpty) return [];
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return [];
+      return [for (final e in decoded) e.toString()];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  static Future<void> saveIncludedIds(List<String> ids) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_includedIdsKey, jsonEncode(ids));
+    } catch (_) {}
+  }
+
   /// إعادة ضبط: حذف كل المحفوظ والرجوع للافتراضي.
   static Future<void> resetAll() async {
     try {
@@ -167,6 +218,8 @@ class StorageService {
       await prefs.remove(_anchorIsoKey);
       await prefs.remove(_anchorSlotKey);
       await prefs.remove(_teamsKey);
+      await prefs.remove(_groupsKey);
+      await prefs.remove(_includedIdsKey);
     } catch (_) {}
   }
 }

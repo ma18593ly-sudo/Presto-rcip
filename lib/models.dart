@@ -66,6 +66,10 @@ class MenuItem {
 /// بيانات مطعم تظهر على رأس الفاتورة مع قائمته.
 class RestaurantProfile {
   final String receiptTitle;
+
+  /// معرّف ثابت لا يتغير بتغير الاسم، حتى تبقى المجموعات والاختيارات
+  /// مرتبطة بالمطعم نفسه حتى بعد إعادة تسميته.
+  String id;
   String name;
   String address;
   final List<MenuItem> menu;
@@ -75,9 +79,19 @@ class RestaurantProfile {
     required this.name,
     required this.address,
     required this.menu,
-  });
+    String? id,
+  }) : id = id ?? _makeId(name);
+
+  static String _makeId(String seedText) {
+    var hash = 5381;
+    for (final unit in seedText.codeUnits) {
+      hash = ((hash * 33) ^ unit) & 0x7fffffff;
+    }
+    return 'r_$hash';
+  }
 
   Map<String, dynamic> toJson() => {
+    'id': id,
     'receiptTitle': receiptTitle,
     'name': name,
     'address': address,
@@ -94,11 +108,40 @@ class RestaurantProfile {
         }
       }
     }
+    final name = (json['name'] ?? '').toString();
     return RestaurantProfile(
+      id: (json['id'] ?? '').toString().isEmpty
+          ? null
+          : (json['id'] ?? '').toString(),
       receiptTitle: (json['receiptTitle'] ?? 'إيصال طلب بريستو').toString(),
-      name: (json['name'] ?? '').toString(),
+      name: name,
       address: (json['address'] ?? '').toString(),
       menu: items,
+    );
+  }
+}
+
+/// مجموعة مطاعم محفوظة باسم يختاره المستخدم (مثل «مطاعم السراج»):
+/// يدخلها مرة واحدة، وبعدها يطبقها على توليد الشهر/الفترة بضغطة واحدة.
+/// تُحفظ بمعرّفات المطاعم الثابتة فلا تنكسر عند إعادة تسمية مطعم.
+class RestaurantGroup {
+  String name;
+  final List<String> restaurantIds;
+
+  RestaurantGroup({required this.name, required this.restaurantIds});
+
+  Map<String, dynamic> toJson() => {
+    'name': name,
+    'restaurantIds': restaurantIds,
+  };
+
+  factory RestaurantGroup.fromJson(Map<String, dynamic> json) {
+    final raw = json['restaurantIds'];
+    return RestaurantGroup(
+      name: (json['name'] ?? 'مجموعة').toString(),
+      restaurantIds: raw is List
+          ? [for (final e in raw) e.toString()]
+          : <String>[],
     );
   }
 }

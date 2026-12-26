@@ -65,19 +65,22 @@ class StorageService {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_customerNameKey, name);
-      await prefs.setString(_customerPhoneKey, phone);
+      await prefs.setString(_customerPhoneKey, normalizeLibyaPhone(phone));
     } catch (_) {}
   }
 
   static Future<Map<String, String>> loadCustomer() async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      final storedPhone = prefs.getString(_customerPhoneKey);
       return {
         'name': prefs.getString(_customerNameKey) ?? 'محمد شاويش',
-        'phone': prefs.getString(_customerPhoneKey) ?? '0912345678',
+        'phone': storedPhone == null
+            ? '+218912345678'
+            : normalizeLibyaPhone(storedPhone),
       };
     } catch (_) {
-      return {'name': 'محمد شاويش', 'phone': '0912345678'};
+      return {'name': 'محمد شاويش', 'phone': '+218912345678'};
     }
   }
 

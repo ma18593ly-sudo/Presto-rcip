@@ -5,6 +5,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:printing/printing.dart';
 
 import 'models.dart';
@@ -13,6 +14,31 @@ import 'rotation_service.dart';
 import 'storage_service.dart';
 
 void main() => runApp(const PrestoApp());
+
+/// منسّق إدخال خانة الهاتف: يسمح بالأرقام و+ في البداية والمسافات/الشرطات،
+/// ولا يقصّ الرقم أبداً. الصيغة الدولية +218 والرقم المحلي 09… كلاهما مقبول.
+class _LibyaPhoneInputFormatter extends TextInputFormatter {
+  const _LibyaPhoneInputFormatter();
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final raw = newValue.text;
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return newValue.copyWith(text: '');
+    final hasPlus = trimmed.startsWith('+');
+    final digits = trimmed.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.isEmpty) return newValue.copyWith(text: hasPlus ? '+' : '');
+    final text = hasPlus ? '+$digits' : digits;
+    final offset = text.length;
+    return TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: offset),
+    );
+  }
+}
 
 class PrestoApp extends StatelessWidget {
   const PrestoApp({super.key});
@@ -167,9 +193,6 @@ class _RotationScreenState extends State<RotationScreen> {
   late DateTime _rangeFrom;
   late DateTime _rangeTo;
 
-  /// المطاعم المشمولة في توليد الفترة/الشهر (بالاسم، محفوظة في الجلسة).
-  Set<String> _includedRestaurants = {};
-
   /// إعدادات الفاتورة الاستثنائية: مطعمها وتاريخها وقيمتها المستقلة.
   RestaurantProfile? _extraRestaurant;
   late DateTime _extraDate;
@@ -192,11 +215,26 @@ class _RotationScreenState extends State<RotationScreen> {
 
   /// المطاعم المشمولة في التوليد: المشمولة المحفوظة، أو الكل إن لم يُختر شيء.
   List<RestaurantProfile> get _includedList {
-    final saved = _s.includedIds.toSet();
-    final all = _s.restaurants.where((r) => r.menu.isNotEmpty).toList();
-    if (saved.isEmpty) return all;
-    final picked = all.where((r) => saved.contains(r.id)).toList();
-    return picked.isEmpty ? all : picked;
+    return resolveIncludedRestaurants(_s.restaurants, _s.includedIds);
+  }
+
+  /// تبديل مطعم في التشك بوكس: يُعدّل الاختيار المحفوظ نفسه فوراً،
+  /// ويمنع إلغاء آخر مطعم مشمول حتى لا يتحول الاختيار إلى الكل فجأة.
+  void _toggleIncluded(RestaurantProfile restaurant, bool? checked) {
+    final wasIncluded = _includedList.any((x) => x.id == restaurant.id);
+    if (checked == true && wasIncluded) return;
+    if (checked != true && wasIncluded && _includedList.length <= 1) {
+      _snack('لازم مطعم واحد على الأقل مشمول في التوليد.', error: true);
+      return;
+    }
+    setState(() {
+      _s.includedIds = toggleIncludedRestaurantId(
+        _s.restaurants,
+        _s.includedIds,
+        restaurant.id,
+      );
+    });
+    _s.save();
   }
 
   @override
@@ -240,7 +278,8 @@ class _RotationScreenState extends State<RotationScreen> {
     }
     setState(() {
       _s.customerName = _customerCtrl.text.trim();
-      _s.customerPhone = _phoneCtrl.text.trim();
+      _s.customerPhone = normalizeLibyaPhone(_phoneCtrl.text);
+      _phoneCtrl.text = _s.customerPhone;
       _s.save();
       _invoices = RotationService.distributeMonthlyBudget(
         nightDays: days,
@@ -267,7 +306,7 @@ class _RotationScreenState extends State<RotationScreen> {
           ? fallbackRestaurant()
           : _s.restaurants.first,
       customerName: _customerCtrl.text.trim(),
-      customerPhone: _phoneCtrl.text.trim(),
+      customerPhone: normalizeLibyaPhone(_phoneCtrl.text),
       invoices: _invoices,
     );
   }
@@ -719,10 +758,16 @@ class _RotationScreenState extends State<RotationScreen> {
                         child: TextField(
                           controller: _phoneCtrl,
                           keyboardType: TextInputType.phone,
+                          textInputAction: TextInputAction.next,
+                          maxLength: 20,
+                          maxLengthEnforcement: MaxLengthEnforcement.none,
+                          inputFormatters: const [_LibyaPhoneInputFormatter()],
                           decoration: const InputDecoration(
                             labelText: 'رقم الهاتف',
+                            hintText: '+218 9xxxxxxxx',
                             border: OutlineInputBorder(),
                             isDense: true,
+                            counterText: '',
                           ),
                         ),
                       ),
@@ -861,14 +906,7 @@ class _RotationScreenState extends State<RotationScreen> {
                       title: Text(r.name),
                       subtitle: Text('${r.menu.length} صنف في القائمة'),
                       value: _includedList.any((x) => x.id == r.id),
-                      onChanged: (v) => setState(() {
-                        if (v == true) {
-                          _includedRestaurants.add(r.id);
-                        } else {
-                          _includedRestaurants.remove(r.id);
-                        }
-                        _s.save();
-                      }),
+                      onChanged: (v) => _toggleIncluded(r, v),
                     ),
                   Text(
                     'المشمولة الآن: ${_includedList.length} مطعم'
@@ -1727,7 +1765,7 @@ class _ManualInvoiceScreenState extends State<ManualInvoiceScreen> {
       deliveryFee: _delivery,
       lines: List.unmodifiable(_lines),
       customerName: _customerCtrl.text.trim(),
-      customerPhone: _phoneCtrl.text.trim(),
+      customerPhone: normalizeLibyaPhone(_phoneCtrl.text),
     );
   }
 
@@ -1850,10 +1888,16 @@ class _ManualInvoiceScreenState extends State<ManualInvoiceScreen> {
                   child: TextField(
                     controller: _phoneCtrl,
                     keyboardType: TextInputType.phone,
+                    textInputAction: TextInputAction.next,
+                    maxLength: 20,
+                    maxLengthEnforcement: MaxLengthEnforcement.none,
+                    inputFormatters: const [_LibyaPhoneInputFormatter()],
                     decoration: const InputDecoration(
                       labelText: 'رقم الهاتف',
+                      hintText: '+218 9xxxxxxxx',
                       border: OutlineInputBorder(),
                       isDense: true,
+                      counterText: '',
                     ),
                   ),
                 ),

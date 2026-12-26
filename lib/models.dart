@@ -63,6 +63,93 @@ class MenuItem {
   }
 }
 
+/// يوحّد أرقام هواتف ليبيا على الصيغة الدولية +218:
+/// +218912345678 و 0912345678 و 218912345678 و 912345678
+/// و 00218912345678 كلها تصبح +218912345678.
+/// الأرقام غير الليبية/غير المكتملة تُرجع بعد تنظيف المسافات والشرطات فقط.
+String normalizeLibyaPhone(String raw) {
+  final text = raw.trim().replaceAll(RegExp(r'[\s\-()]'), '');
+  if (text.isEmpty) return '';
+  final hasPlus = text.startsWith('+');
+  final digits = text.replaceAll(RegExp(r'[^0-9]'), '');
+  if (digits.isEmpty) return text;
+  if (hasPlus) return '+$digits';
+  if (digits.startsWith('00218')) return '+218${digits.substring(5)}';
+  if (digits.startsWith('218') && digits.length >= 12) return '+$digits';
+  if (digits.startsWith('0')) return '+218${digits.substring(1)}';
+  if (digits.length == 9 && digits.startsWith('9')) return '+218$digits';
+  return digits;
+}
+
+/// هل الرقم هاتف ليبي متنقل صالح بعد التوحيد؟ (+218 ثم 9 أرقام تبدأ بـ 9)
+bool isValidLibyaPhone(String raw) =>
+    RegExp(r'^\+2189\d{8}$').hasMatch(normalizeLibyaPhone(raw));
+
+/// كل المطاعم التي لها قائمة (قابلة للمشاركة في التوليد).
+List<RestaurantProfile> restaurantsWithMenus(
+  List<RestaurantProfile> restaurants,
+) => restaurants.where((r) => r.menu.isNotEmpty).toList();
+
+/// معرّفات كل المطاعم المشمولة (الكل) بترتيب القائمة.
+List<String> includedIdsForAllRestaurants(
+  List<RestaurantProfile> restaurants,
+) => [for (final r in restaurantsWithMenus(restaurants)) r.id];
+
+/// تنظيف الاختيار المحفوظ: إسقاط المعرفات المحذوفة/المكررة/بلا قائمة.
+List<String> pruneIncludedIds(
+  List<RestaurantProfile> restaurants,
+  List<String> includedIds,
+) {
+  final valid = {for (final r in restaurantsWithMenus(restaurants)) r.id};
+  final seen = <String>{};
+  return [
+    for (final id in includedIds)
+      if (valid.contains(id) && seen.add(id)) id,
+  ];
+}
+
+/// المطاعم المشمولة فعلياً في التوليد من الاختيار المحفوظ.
+/// الاختيار الفارغ (أول تشغيل/بيانات قديمة) يعني الكل، وإذا لم يطابق
+/// الاختيار أي مطعم حالي (حُذف مثلاً) نرجع للكل بدل توليد صفر فواتير.
+List<RestaurantProfile> resolveIncludedRestaurants(
+  List<RestaurantProfile> restaurants,
+  List<String> includedIds,
+) {
+  final all = restaurantsWithMenus(restaurants);
+  if (includedIds.isEmpty) return all;
+  final saved = includedIds.toSet();
+  final picked = all.where((r) => saved.contains(r.id)).toList();
+  return picked.isEmpty ? all : picked;
+}
+
+/// تبديل مطعم واحد في الاختيار (منطق التشك بوكس)، ويُرجع الاختيار الجديد.
+/// يبدأ من المشمول فعلياً الآن (الكل إن كان الاختيار فارغاً)، ويمنع
+/// إلغاء آخر مطعم حتى لا يتحول الاختيار فجأة إلى الكل.
+List<String> toggleIncludedRestaurantId(
+  List<RestaurantProfile> restaurants,
+  List<String> includedIds,
+  String restaurantId,
+) {
+  final all = restaurantsWithMenus(restaurants);
+  if (all.isEmpty || !all.any((r) => r.id == restaurantId)) {
+    return pruneIncludedIds(restaurants, includedIds);
+  }
+  final effectiveIds = [
+    for (final r in resolveIncludedRestaurants(restaurants, includedIds)) r.id,
+  ];
+  if (effectiveIds.contains(restaurantId)) {
+    if (effectiveIds.length <= 1) return effectiveIds;
+    return [
+      for (final r in all)
+        if (r.id != restaurantId && effectiveIds.contains(r.id)) r.id,
+    ];
+  }
+  return [
+    for (final r in all)
+      if (r.id == restaurantId || effectiveIds.contains(r.id)) r.id,
+  ];
+}
+
 /// بيانات مطعم تظهر على رأس الفاتورة مع قائمته.
 class RestaurantProfile {
   final String receiptTitle;

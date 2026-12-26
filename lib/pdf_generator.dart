@@ -101,7 +101,9 @@ pw.Page _invoicePage({
   final r = invoice.restaurant ?? fallbackRestaurant;
   final dateStr = formatArabicDate(invoice.date);
   final safeName = customerName.trim().isEmpty ? '-' : customerName.trim();
-  final safePhone = customerPhone.trim().isEmpty ? '-' : customerPhone.trim();
+  final safePhone = customerPhone.trim().isEmpty
+      ? '-'
+      : normalizeLibyaPhone(customerPhone);
 
   return pw.Page(
     pageFormat: PdfPageFormat.a4,

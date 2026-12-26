@@ -11,7 +11,8 @@ dependencies:
     sdk: flutter
   pdf: ^3.11.1
   printing: ^5.13.4
-  shared_preferences: ^2.3.2
+  # مثبّتة على 2.3.2: النسخ الأحدث تحتاج Kotlin أحدث من قالب Flutter 3.24.
+  shared_preferences: 2.3.2
 
 dev_dependencies:
   flutter_test:

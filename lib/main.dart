@@ -42,11 +42,10 @@ class AppState {
   List<RestaurantProfile> restaurants = freshDefaultRestaurants();
   String customerName = 'محمد شاويش';
   String customerPhone = '0912345678';
-  TeamConfig team = TeamConfig(
-    name: 'الفريق',
-    anchorDate: RotationService.defaultAnchorDate,
-    anchorSlot: RotationService.defaultAnchorSlot,
-  );
+  TeamsConfig teams = TeamsConfig.defaults();
+
+  /// الفريق المختار حالياً (للموافق/التوافق مع أي كود قديم).
+  TeamConfig get team => teams.selected;
   bool loaded = false;
 
   Future<void> load() async {
@@ -54,8 +53,7 @@ class AppState {
     final customer = await StorageService.loadCustomer();
     customerName = customer['name'] ?? customerName;
     customerPhone = customer['phone'] ?? customerPhone;
-    final savedTeam = await StorageService.loadTeam();
-    if (savedTeam != null) team = savedTeam;
+    teams = await StorageService.loadTeams();
     loaded = true;
   }
 
@@ -63,7 +61,7 @@ class AppState {
   Future<void> save() async {
     await StorageService.saveRestaurants(restaurants);
     await StorageService.saveCustomer(customerName, customerPhone);
-    await StorageService.saveTeam(team);
+    await StorageService.saveTeams(teams);
   }
 }
 
@@ -104,6 +102,7 @@ class _HomeShellState extends State<HomeShell> {
     }
     final pages = [
       RotationScreen(state: _state),
+      TeamsScreen(state: _state),
       RestaurantsScreen(state: _state),
       ManualInvoiceScreen(state: _state),
     ];
@@ -117,6 +116,7 @@ class _HomeShellState extends State<HomeShell> {
             icon: Icon(Icons.calendar_month),
             label: 'الروتيشن',
           ),
+          NavigationDestination(icon: Icon(Icons.groups), label: 'الفرق'),
           NavigationDestination(
             icon: Icon(Icons.restaurant_menu),
             label: 'المطاعم',
@@ -155,7 +155,6 @@ class _RotationScreenState extends State<RotationScreen> {
   bool _includeDelivery = true;
   int _maxDistinct = 5;
   ItemCountMode _itemCountMode = ItemCountMode.fixed;
-  RotationTeam _team = RotationTeam.first;
   int _seed = 202612;
   List<GeneratedShiftInvoice> _invoices = const [];
   bool _busy = false;
@@ -167,10 +166,6 @@ class _RotationScreenState extends State<RotationScreen> {
     super.initState();
     _customerCtrl.text = _s.customerName;
     _phoneCtrl.text = _s.customerPhone;
-    // اختيار الفريق يتبع الخانة المحفوظة (anchorSlot) عند فتح التطبيق.
-    for (final t in RotationTeam.values) {
-      if (t.anchorSlot == _s.team.anchorSlot) _team = t;
-    }
   }
 
   @override
@@ -186,7 +181,7 @@ class _RotationScreenState extends State<RotationScreen> {
     year: _year,
     month: _month,
     anchorDate: _s.team.anchorDate,
-    anchorSlot: _team.anchorSlot,
+    anchorSlot: _s.team.anchorSlot,
   );
 
   double get _generatedTotal =>
@@ -472,31 +467,21 @@ class _RotationScreenState extends State<RotationScreen> {
                     onChanged: (v) => setState(() => _mode = v ?? _mode),
                   ),
                   const SizedBox(height: 10),
-                  DropdownButtonFormField<RotationTeam>(
-                    value: _team,
-                    decoration: const InputDecoration(
-                      labelText: 'الفريق (الروتيشن)',
-                      border: OutlineInputBorder(),
-                      isDense: true,
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.groups),
+                    title: Text('الفريق الحالي: ${_s.team.name}'),
+                    subtitle: Text(
+                      'المرجع: ${_fmtDate(_s.team.anchorDate)} — '
+                      '${RotationService.slotLabels[_s.team.anchorSlot % 6]}. '
+                      'غيّر الفريق أو مرجعيته من تاب «الفرق».',
                     ),
-                    items: [
-                      for (final t in RotationTeam.values)
-                        DropdownMenuItem(
-                          value: t,
-                          child: Text('${t.label} — ${t.hint}'),
-                        ),
-                    ],
-                    onChanged: (v) => setState(() {
-                      _team = v ?? _team;
-                      _s.team.anchorSlot = _team.anchorSlot;
-                      _s.save();
-                    }),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'الفريق المختار يبدأ من خانته في الدورة 2/2/2، '
-                    'والفرق الثلاثة تتبدل: نهار ثم ليل ثم راحة وهكذا.',
-                    style: TextStyle(color: Colors.grey.shade700, fontSize: 12),
+                    trailing: const Icon(Icons.arrow_back),
+                    onTap: () {
+                      final shell = context
+                          .findAncestorStateOfType<_HomeShellState>();
+                      shell?.setState(() => shell._tab = 1);
+                    },
                   ),
                   const SizedBox(height: 10),
                   DropdownButtonFormField<ItemCountMode>(
@@ -1412,6 +1397,361 @@ class _ManualInvoiceScreenState extends State<ManualInvoiceScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// شاشة الفرق والروتيشن: تسمية الفرق الثلاثة، مرجعيتها، واختيار الفريق،
+// مع تقويم شهري ملوّن يوضح وردية كل يوم.
+// ---------------------------------------------------------------------------
+
+String _fmtDate(DateTime d) =>
+    '${d.year}/${d.month.toString().padLeft(2, '0')}/${d.day.toString().padLeft(2, '0')}';
+
+/// أسماء الخانات الست بصيغة المرجعية كما يقولها المستخدم.
+const List<String> _slotReferenceNames = [
+  'أول صبح (نهار 1)',
+  'ثاني صبح (نهار 2)',
+  'أول ليل (ليل 1)',
+  'ثاني ليل (ليل 2)',
+  'أول راحة (راحة 1)',
+  'ثاني راحة (راحة 2)',
+];
+
+class TeamsScreen extends StatefulWidget {
+  const TeamsScreen({super.key, required this.state});
+  final AppState state;
+
+  @override
+  State<TeamsScreen> createState() => _TeamsScreenState();
+}
+
+class _TeamsScreenState extends State<TeamsScreen> {
+  late int _calYear;
+  late int _calMonth;
+
+  AppState get _s => widget.state;
+
+  @override
+  void initState() {
+    super.initState();
+    final now = DateTime.now();
+    _calYear = now.year;
+    _calMonth = now.month;
+  }
+
+  void _snack(String msg) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(msg), backgroundColor: Colors.blueGrey.shade800),
+    );
+  }
+
+  /// تحرير اسم فريق ومرجعيته: تاريخ تعرفه + أنت في أي خانة فيه.
+  Future<void> _editTeam(int index) async {
+    final team = _s.teams.teams[index];
+    final nameCtrl = TextEditingController(text: team.name);
+    var refDate = team.anchorDate;
+    var refSlot = team.anchorSlot % 6;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialog) => AlertDialog(
+          title: Text('تعديل ${team.name}'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TextField(
+                  controller: nameCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'اسم الفريق',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'المرجعية: اختر تاريخاً تعرف ورديتك فيه بالضبط، '
+                  'وحدد أنت في أي خانة من الدورة:',
+                  style: TextStyle(fontSize: 13),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    final picked = await showDatePicker(
+                      context: ctx,
+                      initialDate: refDate,
+                      firstDate: DateTime(2000),
+                      lastDate: DateTime(2100),
+                    );
+                    if (picked != null) {
+                      setDialog(() => refDate = picked);
+                    }
+                  },
+                  icon: const Icon(Icons.calendar_today_outlined),
+                  label: Text('التاريخ المرجعي: ${_fmtDate(refDate)}'),
+                ),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<int>(
+                  value: refSlot,
+                  decoration: const InputDecoration(
+                    labelText: 'في هذا التاريخ أنا:',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                  items: [
+                    for (var i = 0; i < 6; i++)
+                      DropdownMenuItem(
+                        value: i,
+                        child: Text(_slotReferenceNames[i]),
+                      ),
+                  ],
+                  onChanged: (v) => setDialog(() => refSlot = v ?? refSlot),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'مثال: لو 16 مارس 2027 عندك ثاني ليل، '
+                  'اختر التاريخ 16/3/2027 والخانة «ثاني ليل».',
+                  style: TextStyle(color: Colors.grey.shade700, fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('إلغاء'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('حفظ'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+    setState(() {
+      final newName = nameCtrl.text.trim();
+      if (newName.isNotEmpty) team.name = newName;
+      team.anchorDate = refDate;
+      team.anchorSlot = refSlot;
+    });
+    await _s.save();
+    if (mounted) _snack('تم حفظ مرجعية «${team.name}».');
+  }
+
+  void _shiftMonth(int delta) {
+    setState(() {
+      _calMonth += delta;
+      if (_calMonth < 1) {
+        _calMonth = 12;
+        _calYear--;
+      } else if (_calMonth > 12) {
+        _calMonth = 1;
+        _calYear++;
+      }
+    });
+  }
+
+  Color _slotColor(int slot, bool isToday) {
+    switch (RotationService.shiftForSlot(slot)) {
+      case ShiftType.day:
+        return isToday ? Colors.orange.shade700 : Colors.amber.shade100;
+      case ShiftType.night:
+        return isToday ? Colors.indigo.shade700 : Colors.indigo.shade100;
+      case ShiftType.rest:
+        return isToday ? Colors.grey.shade600 : Colors.grey.shade200;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final selected = _s.team;
+    final daysInMonth = DateTime(_calYear, _calMonth + 1, 0).day;
+    final firstWeekday = DateTime(
+      _calYear,
+      _calMonth,
+      1,
+    ).weekday; // 1=اثنين..7=أحد
+    final leadingBlanks = firstWeekday - 1;
+    final today = DateTime.now();
+    final todayOnly = DateTime(today.year, today.month, today.day);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('الفرق والروتيشن'),
+        backgroundColor: Colors.blueGrey.shade800,
+        foregroundColor: Colors.white,
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          const Text(
+            'اختر فريقك الحالي، وسمِّ الفرق الثلاثة، وحدد مرجعية كل فريق '
+            '(تاريخ تعرف ورديتك فيه: أول صبح، ثاني صبح، أول ليل، ثاني ليل...). '
+            'التقويم بالأسفل يحسب الورديات تلقائياً من المرجعية.',
+            style: TextStyle(fontSize: 13),
+          ),
+          const SizedBox(height: 12),
+          for (var i = 0; i < _s.teams.teams.length; i++)
+            Card(
+              color: i == _s.teams.selectedIndex ? Colors.green.shade50 : null,
+              child: ListTile(
+                leading: Icon(
+                  i == _s.teams.selectedIndex
+                      ? Icons.check_circle
+                      : Icons.groups_outlined,
+                  color: i == _s.teams.selectedIndex
+                      ? Colors.green.shade700
+                      : null,
+                ),
+                title: Text(_s.teams.teams[i].name),
+                subtitle: Text(
+                  'المرجع: ${_fmtDate(_s.teams.teams[i].anchorDate)} — '
+                  '${_slotReferenceNames[_s.teams.teams[i].anchorSlot % 6]}'
+                  '${i == _s.teams.selectedIndex ? ' • الفريق الحالي' : ''}',
+                ),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (i != _s.teams.selectedIndex)
+                      TextButton(
+                        onPressed: () async {
+                          setState(() => _s.teams.selectedIndex = i);
+                          await _s.save();
+                          if (mounted) {
+                            _snack('الفريق الحالي: ${_s.teams.teams[i].name}');
+                          }
+                        },
+                        child: const Text('اختيار'),
+                      ),
+                    IconButton(
+                      tooltip: 'تعديل الاسم والمرجعية',
+                      icon: const Icon(Icons.edit_outlined),
+                      onPressed: () => _editTeam(i),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              IconButton(
+                tooltip: 'الشهر السابق',
+                icon: const Icon(Icons.chevron_right),
+                onPressed: () => _shiftMonth(-1),
+              ),
+              Expanded(
+                child: Text(
+                  '${arabicMonthNames[_calMonth - 1]} $_calYear — ${_s.team.name}',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: 'الشهر التالي',
+                icon: const Icon(Icons.chevron_left),
+                onPressed: () => _shiftMonth(1),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          const Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: [
+              Text(
+                'نهار (صبح)',
+                style: TextStyle(
+                  color: Colors.orange,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              Text(
+                'ليل',
+                style: TextStyle(
+                  color: Colors.indigo,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              Text(
+                'راحة',
+                style: TextStyle(
+                  color: Colors.grey,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 7,
+              crossAxisSpacing: 4,
+              mainAxisSpacing: 4,
+              childAspectRatio: 0.82,
+            ),
+            itemCount: leadingBlanks + daysInMonth,
+            itemBuilder: (context, index) {
+              if (index < leadingBlanks) return const SizedBox.shrink();
+              final day = index - leadingBlanks + 1;
+              final date = DateTime(_calYear, _calMonth, day);
+              final slot = RotationService.slotForDate(
+                date,
+                anchorDate: selected.anchorDate,
+                anchorSlot: selected.anchorSlot,
+              );
+              final isToday = date == todayOnly;
+              return Container(
+                decoration: BoxDecoration(
+                  color: _slotColor(slot, isToday),
+                  borderRadius: BorderRadius.circular(8),
+                  border: isToday
+                      ? Border.all(color: Colors.red, width: 2)
+                      : null,
+                ),
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      '$day',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: isToday ? Colors.white : null,
+                        fontSize: 15,
+                      ),
+                    ),
+                    Text(
+                      RotationService.slotLabels[slot],
+                      style: TextStyle(
+                        fontSize: 10,
+                        color: isToday ? Colors.white : null,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'الخانة الحمراء = اليوم. الدورة: يومان صبح ثم يومان ليل ثم يومان راحة، '
+            'وتتكرر. غيّر المرجعية من زر التعديل بجانب أي فريق لتصحيح التقويم.',
+            style: TextStyle(color: Colors.grey, fontSize: 12),
+          ),
+        ],
       ),
     );
   }

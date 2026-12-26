@@ -18,6 +18,7 @@ class StorageService {
   static const String _teamNameKey = 'presto_team_name';
   static const String _anchorIsoKey = 'presto_anchor_iso';
   static const String _anchorSlotKey = 'presto_anchor_slot';
+  static const String _teamsKey = 'presto_teams_v1';
 
   /// تحميل المطاعم المحفوظة، أو الافتراضية إن لم يوجد حفظ سابق.
   static Future<List<RestaurantProfile>> loadRestaurants() async {
@@ -111,6 +112,50 @@ class StorageService {
     }
   }
 
+  /// الفرق الثلاثة (أسماء + مرجعيات + الفريق المختار) كاملة في مفتاح واحد.
+  static Future<TeamsConfig> loadTeams() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_teamsKey);
+      if (raw != null && raw.trim().isNotEmpty) {
+        final decoded = jsonDecode(raw);
+        if (decoded is Map) {
+          return TeamsConfig.fromJson(Map<String, dynamic>.from(decoded));
+        }
+      }
+      // ترقية تلقائية من الحفظ القديم (فريق واحد) إن وُجد.
+      final legacy = await loadTeam();
+      if (legacy != null) {
+        final cfg = TeamsConfig.defaults();
+        cfg.teams[0] = legacy;
+        cfg.selectedIndex = 0;
+        return cfg;
+      }
+      return TeamsConfig.defaults();
+    } catch (_) {
+      return TeamsConfig.defaults();
+    }
+  }
+
+  static Future<void> saveTeams(TeamsConfig cfg) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_teamsKey, jsonEncode(cfg.toJson()));
+      // إبقاء المفاتيح القديمة محدّثة لتوافق أي نسخة سابقة.
+      final sel = cfg.selected;
+      await prefs.setString(_teamNameKey, sel.name);
+      await prefs.setString(
+        _anchorIsoKey,
+        DateTime(
+          sel.anchorDate.year,
+          sel.anchorDate.month,
+          sel.anchorDate.day,
+        ).toIso8601String(),
+      );
+      await prefs.setInt(_anchorSlotKey, sel.anchorSlot);
+    } catch (_) {}
+  }
+
   /// إعادة ضبط: حذف كل المحفوظ والرجوع للافتراضي.
   static Future<void> resetAll() async {
     try {
@@ -121,6 +166,7 @@ class StorageService {
       await prefs.remove(_teamNameKey);
       await prefs.remove(_anchorIsoKey);
       await prefs.remove(_anchorSlotKey);
+      await prefs.remove(_teamsKey);
     } catch (_) {}
   }
 }

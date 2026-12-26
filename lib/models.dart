@@ -157,6 +157,81 @@ class TeamConfig {
     required this.anchorDate,
     required this.anchorSlot,
   });
+
+  Map<String, dynamic> toJson() => {
+    'name': name,
+    'anchorDate': DateTime(
+      anchorDate.year,
+      anchorDate.month,
+      anchorDate.day,
+    ).toIso8601String(),
+    'anchorSlot': anchorSlot,
+  };
+
+  factory TeamConfig.fromJson(Map<String, dynamic> json) {
+    final date = DateTime.tryParse((json['anchorDate'] ?? '').toString());
+    final slot = json['anchorSlot'];
+    return TeamConfig(
+      name: (json['name'] ?? 'فريق').toString(),
+      anchorDate: date ?? DateTime(2026, 12, 1),
+      anchorSlot: slot is num ? slot.toInt() : 0,
+    );
+  }
+}
+
+/// الفرق الثلاثة في الروتيشن: لكل فريق اسم يكتبه المستخدم ومرجعية
+/// خاصة (تاريخ + خانة: أول صبح/ثاني صبح/أول ليل/ثاني ليل/راحة...).
+/// الفريق المختار حالياً هو الذي تُحسب أيامه وتُوزع ميزانيته.
+class TeamsConfig {
+  final List<TeamConfig> teams;
+  int selectedIndex;
+
+  TeamsConfig({required this.teams, this.selectedIndex = 0});
+
+  TeamConfig get selected => teams[selectedIndex.clamp(0, teams.length - 1)];
+
+  factory TeamsConfig.defaults() => TeamsConfig(
+    teams: [
+      TeamConfig(
+        name: 'الفريق الأول',
+        anchorDate: DateTime(2026, 12, 1),
+        anchorSlot: 0,
+      ),
+      TeamConfig(
+        name: 'الفريق الثاني',
+        anchorDate: DateTime(2026, 12, 1),
+        anchorSlot: 2,
+      ),
+      TeamConfig(
+        name: 'الفريق الثالث',
+        anchorDate: DateTime(2026, 12, 1),
+        anchorSlot: 4,
+      ),
+    ],
+  );
+
+  Map<String, dynamic> toJson() => {
+    'teams': teams.map((t) => t.toJson()).toList(),
+    'selectedIndex': selectedIndex,
+  };
+
+  factory TeamsConfig.fromJson(Map<String, dynamic> json) {
+    final raw = json['teams'];
+    final teams = <TeamConfig>[];
+    if (raw is List) {
+      for (final entry in raw) {
+        if (entry is Map) {
+          teams.add(TeamConfig.fromJson(Map<String, dynamic>.from(entry)));
+        }
+      }
+    }
+    if (teams.isEmpty) return TeamsConfig.defaults();
+    final sel = json['selectedIndex'];
+    return TeamsConfig(
+      teams: teams,
+      selectedIndex: sel is num ? sel.toInt().clamp(0, teams.length - 1) : 0,
+    );
+  }
 }
 
 /// أسماء الشهور العربية لعرض التاريخ في الواجهة والفاتورة.

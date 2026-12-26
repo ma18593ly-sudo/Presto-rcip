@@ -406,6 +406,49 @@ class _RotationScreenState extends State<RotationScreen> {
     );
   }
 
+  /// حذف فاتورة مولّدة واحدة محددة من القائمة.
+  void _deleteInvoiceAt(int index) {
+    if (index < 0 || index >= _invoices.length) return;
+    final inv = _invoices[index];
+    setState(() => _invoices = [..._invoices]..removeAt(index));
+    _snack(
+      'تم حذف فاتورة ${_fmtDate(inv.date)}'
+      '${inv.isExtra ? ' (استثنائية)' : ''} — طلب #${inv.orderNumber}.',
+    );
+  }
+
+  /// مسح كل الفواتير المولّدة الحالية بعد تأكيد المستخدم.
+  Future<void> _confirmClearGenerated() async {
+    if (_invoices.isEmpty) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('مسح كل الفواتير المولّدة؟'),
+        content: Text(
+          'سيتم حذف ${_invoices.length} فاتورة مولّدة من القائمة الحالية. '
+          'إعداداتك والمطاعم والقوائم لن تتأثر.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('إلغاء'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red.shade700,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('مسح الكل'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _invoices = const []);
+    _snack('تم مسح كل الفواتير المولّدة.');
+  }
+
   void _snack(String msg, {bool error = false}) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -835,8 +878,14 @@ class _RotationScreenState extends State<RotationScreen> {
                   const SizedBox(height: 12),
                   const Divider(),
                   const Text(
-                    'الفاتورة الاستثنائية (نهار/ليل):',
+                    'فاتورة استثنائية ليوم واحد محدد:',
                     style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'الاستثنائية ليوم واحد فقط: اختر اليوم بالضبط من الزر بالأسفل، '
+                    'ثم أضفها نهاراً أو ليلاً لذلك اليوم.',
+                    style: TextStyle(color: Colors.grey.shade700, fontSize: 12),
                   ),
                   const SizedBox(height: 8),
                   DropdownButtonFormField<RestaurantProfile>(
@@ -875,7 +924,7 @@ class _RotationScreenState extends State<RotationScreen> {
                             }
                           },
                           icon: const Icon(Icons.calendar_today_outlined),
-                          label: Text('التاريخ: ${_fmtDate(_extraDate)}'),
+                          label: Text('اختر اليوم: ${_fmtDate(_extraDate)}'),
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -896,8 +945,29 @@ class _RotationScreenState extends State<RotationScreen> {
                   ),
                   const SizedBox(height: 4),
                   Text(
+                    'الاستثنائية ليوم واحد محدد فقط (${_fmtDate(_extraDate)})، وليست فترة. '
                     'اترك القيمة فارغة لتأخذ قيمة الليلة الحالية من إعدادات الميزانية أعلاه.',
                     style: TextStyle(color: Colors.grey.shade700, fontSize: 12),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () => _addExtra(true),
+                          icon: const Icon(Icons.wb_sunny_outlined),
+                          label: const Text('نهار لهذا اليوم'),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () => _addExtra(false),
+                          icon: const Icon(Icons.nightlight_outlined),
+                          label: const Text('ليل لهذا اليوم'),
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 10),
                   ElevatedButton.icon(
@@ -916,26 +986,6 @@ class _RotationScreenState extends State<RotationScreen> {
                     icon: const Icon(Icons.refresh),
                     label: const Text('تحديث القوائم (قوائم أخرى)'),
                   ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: () => _addExtra(true),
-                          icon: const Icon(Icons.wb_sunny_outlined),
-                          label: const Text('فاتورة نهار استثنائية'),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: () => _addExtra(false),
-                          icon: const Icon(Icons.nightlight_outlined),
-                          label: const Text('فاتورة ليل استثنائية'),
-                        ),
-                      ),
-                    ],
-                  ),
                 ],
               ),
             ),
@@ -951,6 +1001,17 @@ class _RotationScreenState extends State<RotationScreen> {
                   '${_generatedTotal.toStringAsFixed(2)} د.ل',
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: _busy ? null : _confirmClearGenerated,
+              icon: const Icon(Icons.delete_sweep_outlined),
+              label: const Text('مسح كل الفواتير المولّدة'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Colors.red.shade700,
+                side: BorderSide(color: Colors.red.shade300),
+                padding: const EdgeInsets.symmetric(vertical: 12),
               ),
             ),
             const SizedBox(height: 8),
@@ -996,22 +1057,37 @@ class _RotationScreenState extends State<RotationScreen> {
               ],
             ),
             const SizedBox(height: 8),
-            for (final inv in _invoices)
+            for (var i = 0; i < _invoices.length; i++)
               Card(
                 child: ListTile(
-                  leading: CircleAvatar(child: Text('${inv.date.day}')),
+                  leading: CircleAvatar(
+                    child: Text('${_invoices[i].date.day}'),
+                  ),
                   title: Text(
-                    '${inv.restaurant?.name ?? '-'}'
-                    '${inv.isExtra ? ' — استثنائية' : ''}',
+                    '${_invoices[i].restaurant?.name ?? '-'}'
+                    '${_invoices[i].isExtra ? ' — استثنائية' : ''}',
                   ),
                   subtitle: Text(
-                    '${inv.date.year}/${inv.date.month.toString().padLeft(2, '0')}/${inv.date.day.toString().padLeft(2, '0')}'
-                    ' — طلب #${inv.orderNumber} — '
-                    '${inv.lines.length} صنف',
+                    '${_invoices[i].date.year}/${_invoices[i].date.month.toString().padLeft(2, '0')}/${_invoices[i].date.day.toString().padLeft(2, '0')}'
+                    ' — طلب #${_invoices[i].orderNumber} — '
+                    '${_invoices[i].lines.length} صنف',
                   ),
-                  trailing: Text(
-                    '${inv.total.toStringAsFixed(2)} د.ل',
-                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        '${_invoices[i].total.toStringAsFixed(2)} د.ل',
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      IconButton(
+                        tooltip: 'حذف هذه الفاتورة',
+                        icon: const Icon(
+                          Icons.delete_outline,
+                          color: Colors.red,
+                        ),
+                        onPressed: () => _deleteInvoiceAt(i),
+                      ),
+                    ],
                   ),
                 ),
               ),

@@ -153,6 +153,11 @@ class _RotationScreenState extends State<RotationScreen> {
   int _maxDistinct = 5;
   ItemCountMode _itemCountMode = ItemCountMode.fixed;
   int _seed = 202612;
+  BudgetMode _budgetMode = BudgetMode.perInvoice;
+  int _persons = 4;
+  bool _customRange = false;
+  late DateTime _rangeFrom;
+  late DateTime _rangeTo;
   List<GeneratedShiftInvoice> _invoices = const [];
   bool _busy = false;
 
@@ -163,6 +168,9 @@ class _RotationScreenState extends State<RotationScreen> {
     super.initState();
     _customerCtrl.text = _s.customerName;
     _phoneCtrl.text = _s.customerPhone;
+    final now = DateTime.now();
+    _rangeFrom = DateTime(now.year, now.month, 1);
+    _rangeTo = DateTime(now.year, now.month, 26);
   }
 
   @override
@@ -174,12 +182,19 @@ class _RotationScreenState extends State<RotationScreen> {
     super.dispose();
   }
 
-  List<DateTime> get _nightDays => RotationService.nightShiftDaysInMonth(
-    year: _year,
-    month: _month,
-    anchorDate: _s.team.anchorDate,
-    anchorSlot: _s.team.anchorSlot,
-  );
+  List<DateTime> get _nightDays => _customRange
+      ? RotationService.nightShiftDaysInRange(
+          from: _rangeFrom,
+          to: _rangeTo,
+          anchorDate: _s.team.anchorDate,
+          anchorSlot: _s.team.anchorSlot,
+        )
+      : RotationService.nightShiftDaysInMonth(
+          year: _year,
+          month: _month,
+          anchorDate: _s.team.anchorDate,
+          anchorSlot: _s.team.anchorSlot,
+        );
 
   double get _generatedTotal =>
       _invoices.fold(0.0, (sum, inv) => sum + inv.total);
@@ -188,12 +203,12 @@ class _RotationScreenState extends State<RotationScreen> {
     final budget = double.tryParse(_budgetCtrl.text.trim()) ?? 0;
     final delivery = double.tryParse(_deliveryCtrl.text.trim()) ?? 0;
     if (budget <= 0) {
-      _snack('أدخل ميزانية شهرية صحيحة أكبر من صفر.', error: true);
+      _snack('أدخل قيمة ميزانية صحيحة أكبر من صفر.', error: true);
       return;
     }
     final days = _nightDays;
     if (days.isEmpty) {
-      _snack('لا توجد أيام ليل في هذا الشهر حسب الروتيشن.', error: true);
+      _snack('لا توجد أيام ليل في الفترة المختارة حسب الروتيشن.', error: true);
       return;
     }
     setState(() {
@@ -202,13 +217,15 @@ class _RotationScreenState extends State<RotationScreen> {
       _s.save();
       _invoices = RotationService.distributeMonthlyBudget(
         nightDays: days,
-        monthlyTotalBudget: budget,
+        budgetAmount: budget,
         deliveryFee: delivery,
         restaurants: _s.restaurants,
         rotationMode: _mode,
         includeDeliveryInBudget: _includeDelivery,
         maxDistinctItemsPerInvoice: _maxDistinct,
         itemCountMode: _itemCountMode,
+        budgetMode: _budgetMode,
+        personsCount: _persons,
         seed: _seed,
       );
     });
@@ -325,54 +342,171 @@ class _RotationScreenState extends State<RotationScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextFormField(
-                          initialValue: '$_year',
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(
-                            labelText: 'السنة (أي سنة)',
-                            border: OutlineInputBorder(),
-                            isDense: true,
-                          ),
-                          onChanged: (v) {
-                            final y = int.tryParse(v.trim());
-                            if (y != null && y > 0) {
-                              setState(() => _year = y);
-                            }
-                          },
-                        ),
+                  SegmentedButton<bool>(
+                    segments: const [
+                      ButtonSegment(
+                        value: false,
+                        icon: Icon(Icons.calendar_month),
+                        label: Text('شهر كامل'),
                       ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: DropdownButtonFormField<int>(
-                          value: _month,
-                          decoration: const InputDecoration(
-                            labelText: 'الشهر',
-                            border: OutlineInputBorder(),
-                            isDense: true,
-                          ),
-                          items: [
-                            for (var m = 1; m <= 12; m++)
-                              DropdownMenuItem(
-                                value: m,
-                                child: Text(arabicMonthNames[m - 1]),
-                              ),
-                          ],
-                          onChanged: (v) =>
-                              setState(() => _month = v ?? _month),
-                        ),
+                      ButtonSegment(
+                        value: true,
+                        icon: Icon(Icons.date_range),
+                        label: Text('فترة مخصصة'),
                       ),
                     ],
+                    selected: {_customRange},
+                    onSelectionChanged: (s) =>
+                        setState(() => _customRange = s.first),
                   ),
                   const SizedBox(height: 10),
+                  if (!_customRange) ...[
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextFormField(
+                            initialValue: '$_year',
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(
+                              labelText: 'السنة (أي سنة)',
+                              border: OutlineInputBorder(),
+                              isDense: true,
+                            ),
+                            onChanged: (v) {
+                              final y = int.tryParse(v.trim());
+                              if (y != null && y > 0) {
+                                setState(() => _year = y);
+                              }
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: DropdownButtonFormField<int>(
+                            value: _month,
+                            decoration: const InputDecoration(
+                              labelText: 'الشهر',
+                              border: OutlineInputBorder(),
+                              isDense: true,
+                            ),
+                            items: [
+                              for (var m = 1; m <= 12; m++)
+                                DropdownMenuItem(
+                                  value: m,
+                                  child: Text(arabicMonthNames[m - 1]),
+                                ),
+                            ],
+                            onChanged: (v) =>
+                                setState(() => _month = v ?? _month),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ] else ...[
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () async {
+                              final picked = await showDatePicker(
+                                context: context,
+                                initialDate: _rangeFrom,
+                                firstDate: DateTime(2000),
+                                lastDate: DateTime(2100),
+                              );
+                              if (picked != null && mounted) {
+                                setState(() {
+                                  _rangeFrom = picked;
+                                  if (_rangeTo.isBefore(_rangeFrom)) {
+                                    _rangeTo = _rangeFrom;
+                                  }
+                                });
+                              }
+                            },
+                            icon: const Icon(Icons.calendar_today_outlined),
+                            label: Text('من: ${_fmtDate(_rangeFrom)}'),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () async {
+                              final picked = await showDatePicker(
+                                context: context,
+                                initialDate: _rangeTo,
+                                firstDate: DateTime(2000),
+                                lastDate: DateTime(2100),
+                              );
+                              if (picked != null && mounted) {
+                                setState(() {
+                                  _rangeTo = picked;
+                                  if (_rangeFrom.isAfter(_rangeTo)) {
+                                    _rangeFrom = _rangeTo;
+                                  }
+                                });
+                              }
+                            },
+                            icon: const Icon(Icons.event_outlined),
+                            label: Text('إلى: ${_fmtDate(_rangeTo)}'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                  const SizedBox(height: 10),
                   Text(
-                    'أيام الليل في ${_year}/${_month.toString().padLeft(2, '0')}: '
-                    '${days.length} يوم — '
-                    '${days.map((d) => d.day).join('، ')}',
+                    _customRange
+                        ? 'أيام الليل من ${_fmtDate(_rangeFrom)} إلى '
+                              '${_fmtDate(_rangeTo)}: ${days.length} يوم — '
+                              '${days.map((d) => '${d.month}/${d.day}').join('، ')}'
+                        : 'أيام الليل في ${_year}/${_month.toString().padLeft(2, '0')}: '
+                              '${days.length} يوم — '
+                              '${days.map((d) => d.day).join('، ')}',
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<BudgetMode>(
+                    value: _budgetMode,
+                    decoration: const InputDecoration(
+                      labelText: 'نظام حساب الميزانية',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                    items: const [
+                      DropdownMenuItem(
+                        value: BudgetMode.perInvoice,
+                        child: Text('عهدة لكل ليلة (قيمة ثابتة للفاتورة)'),
+                      ),
+                      DropdownMenuItem(
+                        value: BudgetMode.periodTotal,
+                        child: Text('مبلغ إجمالي يُقسم على ليالي الفترة'),
+                      ),
+                      DropdownMenuItem(
+                        value: BudgetMode.perPerson,
+                        child: Text('قيمة للفرد × عدد الأفراد'),
+                      ),
+                    ],
+                    onChanged: (v) =>
+                        setState(() => _budgetMode = v ?? _budgetMode),
+                  ),
+                  if (_budgetMode == BudgetMode.perPerson) ...[
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        const Text('عدد الأفراد في الليلة: '),
+                        const SizedBox(width: 8),
+                        DropdownButton<int>(
+                          value: _persons,
+                          items: [
+                            for (var n = 1; n <= 12; n++)
+                              DropdownMenuItem(value: n, child: Text('$n')),
+                          ],
+                          onChanged: (v) =>
+                              setState(() => _persons = v ?? _persons),
+                        ),
+                      ],
+                    ),
+                  ],
                   const SizedBox(height: 10),
                   Row(
                     children: [
@@ -383,10 +517,11 @@ class _RotationScreenState extends State<RotationScreen> {
                             decimal: true,
                           ),
                           decoration: const InputDecoration(
-                            labelText: 'ميزانية الشهر (د.ل)',
+                            labelText: 'القيمة (د.ل)',
                             border: OutlineInputBorder(),
                             isDense: true,
                           ),
+                          onChanged: (_) => setState(() {}),
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -401,10 +536,37 @@ class _RotationScreenState extends State<RotationScreen> {
                             border: OutlineInputBorder(),
                             isDense: true,
                           ),
+                          onChanged: (_) => setState(() {}),
                         ),
                       ),
                     ],
                   ),
+                  if (_budgetMode != BudgetMode.periodTotal) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      _budgetMode == BudgetMode.perPerson
+                          ? 'حصة الليلة = ${_budgetCtrl.text} × $_persons أفراد '
+                                '= ${((double.tryParse(_budgetCtrl.text.trim()) ?? 0) * _persons).toStringAsFixed(2)} د.ل'
+                          : 'كل فاتورة ليلة بقيمة ${_budgetCtrl.text} د.ل'
+                                '${_includeDelivery ? ' (التوصيل داخلها)' : ''}',
+                      style: TextStyle(
+                        color: Colors.grey.shade700,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ] else ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      'الإجمالي ${_budgetCtrl.text} د.ل يُقسم على ${days.length} '
+                      'ليلة في الفترة = '
+                      '${days.isEmpty ? 0 : ((double.tryParse(_budgetCtrl.text.trim()) ?? 0) / days.length).toStringAsFixed(2)} '
+                      'د.ل لليلة الواحدة${_includeDelivery ? ' (شامل التوصيل)' : ''}.',
+                      style: TextStyle(
+                        color: Colors.grey.shade700,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 10),
                   Row(
                     children: [

@@ -12,6 +12,13 @@ enum RestaurantRotationMode { sequential, balancedRandom }
 /// كم صنفاً مختلفاً في الفاتورة: رقم ثابت من 1 إلى 10، أو متوازن 4-6.
 enum ItemCountMode { fixed, balanced }
 
+/// كيف تُحسب ميزانية الأصناف لكل فاتورة:
+/// - [periodTotal]: المبلغ الإجمالي يُقسم على كل ليالي الفترة (الشهر أو جزء منه).
+/// - [perInvoice]: قيمة ثابتة لكل فاتورة/ليلة (العهدة: مثلاً 70 لكل ليلة).
+/// - [perPerson]: قيمة للفرد الواحد × عدد الأفراد = قيمة الليلة الواحدة
+///   (مثلاً عهدة 70 مقسمة على 4 أفراد = 17.5 للفرد، أو العكس: 17.5×4=70).
+enum BudgetMode { periodTotal, perInvoice, perPerson }
+
 /// الفرق الثلاثة في الروتيشن: كل فريق يبدأ من خانة مختلفة في الدورة
 /// 2 نهار / 2 ليل / 2 راحة، فيتبدلون بحرية (نهار، ليل، راحة...).
 enum RotationTeam { first, second, third }
@@ -138,6 +145,35 @@ class RotationService {
     return result;
   }
 
+  /// كل أيام الليل بين [from] و[to] ضمناً (لفترة مخصصة قد لا تكون شهراً كاملاً،
+  /// مثلاً من 1 إلى يوم 26 لأن الفواتير تُطلب أحياناً قبل نهاية الشهر).
+  static List<DateTime> nightShiftDaysInRange({
+    required DateTime from,
+    required DateTime to,
+    required DateTime anchorDate,
+    required int anchorSlot,
+  }) {
+    final start = dateOnly(from);
+    final end = dateOnly(to);
+    if (end.isBefore(start)) return const [];
+    final result = <DateTime>[];
+    var cursor = start;
+    // حدّ أمان: أقصى فترة عملية خمس سنوات تقريباً.
+    var guard = 0;
+    while (!cursor.isAfter(end) && guard++ < 2000) {
+      if (shiftForDate(
+            cursor,
+            anchorDate: anchorDate,
+            anchorSlot: anchorSlot,
+          ) ==
+          ShiftType.night) {
+        result.add(cursor);
+      }
+      cursor = cursor.add(const Duration(days: 1));
+    }
+    return result;
+  }
+
   static String randomNightTime(Random rnd) {
     const hours = [20, 21, 22, 23, 0, 1, 2];
     final h = hours[rnd.nextInt(hours.length)];
@@ -159,16 +195,22 @@ class RotationService {
     return (minVal + rnd.nextInt(span)).toString();
   }
 
-  /// يوزّع ميزانية الشهر على أيام الليل: فاتورة لكل يوم ليل.
+  /// يوزّع الميزانية على أيام الليل: فاتورة لكل يوم ليل.
+  /// [budgetMode] يحدد معنى [budgetAmount] و[personsCount]:
+  /// - periodTotal: [budgetAmount] إجمالي الفترة، يُقسم على الليالي.
+  /// - perInvoice: [budgetAmount] قيمة الليلة/الفاتورة الواحدة ثابتة.
+  /// - perPerson: قيمة الليلة = [budgetAmount] (للفرد) × [personsCount].
   static List<GeneratedShiftInvoice> distributeMonthlyBudget({
     required List<DateTime> nightDays,
-    required double monthlyTotalBudget,
+    required double budgetAmount,
     required double deliveryFee,
     required List<RestaurantProfile> restaurants,
     required RestaurantRotationMode rotationMode,
     required bool includeDeliveryInBudget,
     required int maxDistinctItemsPerInvoice,
     ItemCountMode itemCountMode = ItemCountMode.fixed,
+    BudgetMode budgetMode = BudgetMode.periodTotal,
+    int personsCount = 1,
     int seed = 202612,
   }) {
     final validRestaurants = restaurants
@@ -180,12 +222,30 @@ class RotationService {
 
     final rnd = Random(seed + nightDays.length * 97);
     final count = nightDays.length;
-    final totalDelivery = deliveryFee * count;
+    final people = personsCount.clamp(1, 100);
 
-    final itemsBudgetTotal = includeDeliveryInBudget
-        ? max(0.0, monthlyTotalBudget - totalDelivery)
-        : max(0.0, monthlyTotalBudget);
-    final baseBudget = itemsBudgetTotal / count;
+    // ميزانية أصناف الليلة الواحدة حسب الوضع المختار.
+    final double perNightItemsBudget;
+    switch (budgetMode) {
+      case BudgetMode.periodTotal:
+        final totalDelivery = deliveryFee * count;
+        final itemsTotal = includeDeliveryInBudget
+            ? max(0.0, budgetAmount - totalDelivery)
+            : max(0.0, budgetAmount);
+        perNightItemsBudget = itemsTotal / count;
+        break;
+      case BudgetMode.perInvoice:
+        perNightItemsBudget = includeDeliveryInBudget
+            ? max(0.0, budgetAmount - deliveryFee)
+            : max(0.0, budgetAmount);
+        break;
+      case BudgetMode.perPerson:
+        final nightTotal = budgetAmount * people;
+        perNightItemsBudget = includeDeliveryInBudget
+            ? max(0.0, nightTotal - deliveryFee)
+            : max(0.0, nightTotal);
+        break;
+    }
 
     final invoices = <GeneratedShiftInvoice>[];
     for (var i = 0; i < count; i++) {
@@ -194,8 +254,10 @@ class RotationService {
           : validRestaurants[rnd.nextInt(validRestaurants.length)];
 
       final sourceMenu = _sourceMenu(picked);
-      final jitter = (rnd.nextDouble() * 0.24) - 0.12; // ±12%
-      final targetBudget = max(0, (baseBudget * (1 + jitter)).round());
+      // تفاوت طبيعي بين الليالي لكنه لا يتجاوز قيمة الليلة أبداً:
+      // الهدف بين 88% و100% من ميزانية الليلة.
+      final jitter = (rnd.nextDouble() * 0.12) - 0.12; // -12% .. 0%
+      final targetBudget = max(0, (perNightItemsBudget * (1 + jitter)).round());
 
       invoices.add(
         GeneratedShiftInvoice(

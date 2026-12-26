@@ -2,7 +2,10 @@
 /// PDF invoices. One clean UI wiring the models, the rotation engine
 /// and the PDF generator together.
 
+import 'dart:io';
 import 'dart:typed_data';
+
+import 'package:path_provider/path_provider.dart';
 
 import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
@@ -151,6 +154,9 @@ class _RotationScreenState extends State<RotationScreen> {
   RestaurantRotationMode _mode = RestaurantRotationMode.sequential;
   bool _includeDelivery = true;
   int _maxDistinct = 5;
+  ItemCountMode _itemCountMode = ItemCountMode.fixed;
+  RotationTeam _team = RotationTeam.first;
+  int _seed = 202612;
   List<GeneratedShiftInvoice> _invoices = const [];
   bool _busy = false;
 
@@ -161,6 +167,10 @@ class _RotationScreenState extends State<RotationScreen> {
     super.initState();
     _customerCtrl.text = _s.customerName;
     _phoneCtrl.text = _s.customerPhone;
+    // اختيار الفريق يتبع الخانة المحفوظة (anchorSlot) عند فتح التطبيق.
+    for (final t in RotationTeam.values) {
+      if (t.anchorSlot == _s.team.anchorSlot) _team = t;
+    }
   }
 
   @override
@@ -176,7 +186,7 @@ class _RotationScreenState extends State<RotationScreen> {
     year: _year,
     month: _month,
     anchorDate: _s.team.anchorDate,
-    anchorSlot: _s.team.anchorSlot,
+    anchorSlot: _team.anchorSlot,
   );
 
   double get _generatedTotal =>
@@ -206,33 +216,75 @@ class _RotationScreenState extends State<RotationScreen> {
         rotationMode: _mode,
         includeDeliveryInBudget: _includeDelivery,
         maxDistinctItemsPerInvoice: _maxDistinct,
+        itemCountMode: _itemCountMode,
+        seed: _seed,
       );
     });
   }
 
+  String get _batchFileName =>
+      'presto_invoices_${_year}_${_month.toString().padLeft(2, '0')}.pdf';
+
+  Future<Uint8List> _buildBatchBytes() {
+    return generateInvoicesBatchPdf(
+      restaurant: _s.restaurants.isEmpty
+          ? fallbackRestaurant()
+          : _s.restaurants.first,
+      customerName: _customerCtrl.text.trim(),
+      customerPhone: _phoneCtrl.text.trim(),
+      invoices: _invoices,
+    );
+  }
+
+  /// زر الطباعة وحده: يفتح نافذة طباعة النظام مباشرة.
   Future<void> _printBatch() async {
     if (_invoices.isEmpty) return;
     setState(() => _busy = true);
     try {
-      final bytes = await generateInvoicesBatchPdf(
-        restaurant: _s.restaurants.isEmpty
-            ? fallbackRestaurant()
-            : _s.restaurants.first,
-        customerName: _customerCtrl.text.trim(),
-        customerPhone: _phoneCtrl.text.trim(),
-        invoices: _invoices,
-      );
+      final bytes = await _buildBatchBytes();
       if (!mounted) return;
       await Printing.layoutPdf(
         onLayout: (_) async => bytes,
-        name:
-            'presto_invoices_${_year}_${_month.toString().padLeft(2, '0')}.pdf',
+        name: _batchFileName,
       );
     } catch (e) {
       if (mounted) _snack('فشل إنشاء ملف PDF: $e', error: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// زر حفظ PDF وحده: يكتب الملف في الجهاز ويعرض مكانه، بلا طباعة.
+  Future<void> _saveBatchPdf() async {
+    if (_invoices.isEmpty) return;
+    setState(() => _busy = true);
+    try {
+      final bytes = await _buildBatchBytes();
+      final dir = await getApplicationDocumentsDirectory();
+      final file = File('${dir.path}/$_batchFileName');
+      await file.writeAsBytes(bytes, flush: true);
+      if (mounted) {
+        _snack('تم حفظ ملف PDF في: ${file.path}');
+      }
+    } catch (e) {
+      if (mounted) _snack('فشل حفظ ملف PDF: $e', error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// زر تحديث القوائم: يعيد توليد الفواتير من قوائم أخرى/بذرة جديدة
+  /// دون الحاجة لتغيير الميزانية أو الشهر.
+  void _refreshMenus() {
+    if (_invoices.isEmpty) {
+      _snack('ولّد الفواتير أولاً ثم حدّث القوائم.', error: true);
+      return;
+    }
+    setState(() {
+      _seed = DateTime.now().microsecondsSinceEpoch % 100000000;
+    });
+    _generate();
+    _snack('تم تحديث القوائم وإعادة توليد الفواتير.');
   }
 
   void _addExtra(bool dayShift) {
@@ -289,18 +341,20 @@ class _RotationScreenState extends State<RotationScreen> {
                   Row(
                     children: [
                       Expanded(
-                        child: DropdownButtonFormField<int>(
-                          value: _year,
+                        child: TextFormField(
+                          initialValue: '$_year',
+                          keyboardType: TextInputType.number,
                           decoration: const InputDecoration(
-                            labelText: 'السنة',
+                            labelText: 'السنة (أي سنة)',
                             border: OutlineInputBorder(),
                             isDense: true,
                           ),
-                          items: [
-                            for (var y = _year - 1; y <= _year + 2; y++)
-                              DropdownMenuItem(value: y, child: Text('$y')),
-                          ],
-                          onChanged: (v) => setState(() => _year = v ?? _year),
+                          onChanged: (v) {
+                            final y = int.tryParse(v.trim());
+                            if (y != null && y > 0) {
+                              setState(() => _year = y);
+                            }
+                          },
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -418,21 +472,71 @@ class _RotationScreenState extends State<RotationScreen> {
                     onChanged: (v) => setState(() => _mode = v ?? _mode),
                   ),
                   const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      const Text('أقصى أصناف مختلفة للفاتورة: '),
-                      const SizedBox(width: 8),
-                      DropdownButton<int>(
-                        value: _maxDistinct,
-                        items: [
-                          for (var n = 2; n <= 8; n++)
-                            DropdownMenuItem(value: n, child: Text('$n')),
-                        ],
-                        onChanged: (v) =>
-                            setState(() => _maxDistinct = v ?? _maxDistinct),
+                  DropdownButtonFormField<RotationTeam>(
+                    value: _team,
+                    decoration: const InputDecoration(
+                      labelText: 'الفريق (الروتيشن)',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                    items: [
+                      for (final t in RotationTeam.values)
+                        DropdownMenuItem(
+                          value: t,
+                          child: Text('${t.label} — ${t.hint}'),
+                        ),
+                    ],
+                    onChanged: (v) => setState(() {
+                      _team = v ?? _team;
+                      _s.team.anchorSlot = _team.anchorSlot;
+                      _s.save();
+                    }),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'الفريق المختار يبدأ من خانته في الدورة 2/2/2، '
+                    'والفرق الثلاثة تتبدل: نهار ثم ليل ثم راحة وهكذا.',
+                    style: TextStyle(color: Colors.grey.shade700, fontSize: 12),
+                  ),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<ItemCountMode>(
+                    value: _itemCountMode,
+                    decoration: const InputDecoration(
+                      labelText: 'عدد الأصناف في الفاتورة',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                    items: const [
+                      DropdownMenuItem(
+                        value: ItemCountMode.fixed,
+                        child: Text('رقم ثابت (1 - 10)'),
+                      ),
+                      DropdownMenuItem(
+                        value: ItemCountMode.balanced,
+                        child: Text('متوازن (4 - 6)'),
                       ),
                     ],
+                    onChanged: (v) =>
+                        setState(() => _itemCountMode = v ?? _itemCountMode),
                   ),
+                  if (_itemCountMode == ItemCountMode.fixed) ...[
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        const Text('أصناف مختلفة في كل فاتورة: '),
+                        const SizedBox(width: 8),
+                        DropdownButton<int>(
+                          value: _maxDistinct,
+                          items: [
+                            for (var n = 1; n <= 10; n++)
+                              DropdownMenuItem(value: n, child: Text('$n')),
+                          ],
+                          onChanged: (v) =>
+                              setState(() => _maxDistinct = v ?? _maxDistinct),
+                        ),
+                      ],
+                    ),
+                  ],
                   const SizedBox(height: 10),
                   ElevatedButton.icon(
                     onPressed: _generate,
@@ -443,6 +547,12 @@ class _RotationScreenState extends State<RotationScreen> {
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 14),
                     ),
+                  ),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: _refreshMenus,
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('تحديث القوائم (قوائم أخرى)'),
                   ),
                   const SizedBox(height: 8),
                   Row(
@@ -482,23 +592,46 @@ class _RotationScreenState extends State<RotationScreen> {
               ),
             ),
             const SizedBox(height: 8),
-            ElevatedButton.icon(
-              onPressed: _busy ? null : _printBatch,
-              icon: _busy
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.picture_as_pdf),
-              label: Text(
-                _busy ? 'جارٍ إنشاء PDF...' : 'طباعة / حفظ كل الفواتير PDF',
-              ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFC86414),
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-              ),
+            Row(
+              children: [
+                Expanded(
+                  child: ElevatedButton.icon(
+                    onPressed: _busy ? null : _printBatch,
+                    icon: _busy
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.print),
+                    label: Text(_busy ? 'جارٍ الإنشاء...' : 'طباعة'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFFC86414),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: ElevatedButton.icon(
+                    onPressed: _busy ? null : _saveBatchPdf,
+                    icon: _busy
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.save_alt),
+                    label: Text(_busy ? 'جارٍ الحفظ...' : 'حفظ PDF'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.blueGrey.shade800,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 8),
             for (final inv in _invoices)
@@ -903,17 +1036,7 @@ class _ManualInvoiceScreenState extends State<ManualInvoiceScreen> {
     }
     setState(() => _busy = true);
     try {
-      final Uint8List bytes = await generateSingleInvoicePdf(
-        restaurant: _restaurant ?? fallbackRestaurant(),
-        orderNumber: _orderCtrl.text.trim().isEmpty
-            ? '1234'
-            : _orderCtrl.text.trim(),
-        date: DateTime.now(),
-        deliveryFee: _delivery,
-        lines: List.unmodifiable(_lines),
-        customerName: _customerCtrl.text.trim(),
-        customerPhone: _phoneCtrl.text.trim(),
-      );
+      final bytes = await _buildBytes();
       if (!mounted) return;
       await Printing.layoutPdf(
         onLayout: (_) async => bytes,
@@ -924,6 +1047,83 @@ class _ManualInvoiceScreenState extends State<ManualInvoiceScreen> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Future<Uint8List> _buildBytes() {
+    return generateSingleInvoicePdf(
+      restaurant: _restaurant ?? fallbackRestaurant(),
+      orderNumber: _orderCtrl.text.trim().isEmpty
+          ? '1234'
+          : _orderCtrl.text.trim(),
+      date: DateTime.now(),
+      deliveryFee: _delivery,
+      lines: List.unmodifiable(_lines),
+      customerName: _customerCtrl.text.trim(),
+      customerPhone: _phoneCtrl.text.trim(),
+    );
+  }
+
+  /// زر حفظ PDF وحده: يكتب الملف في الجهاز ويعرض مكانه، بلا طباعة.
+  Future<void> _savePdf() async {
+    if (_lines.isEmpty) {
+      _snack('أضف صنفاً واحداً على الأقل.', error: true);
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      final bytes = await _buildBytes();
+      final dir = await getApplicationDocumentsDirectory();
+      final order = _orderCtrl.text.trim().isEmpty
+          ? '1234'
+          : _orderCtrl.text.trim();
+      final file = File('${dir.path}/invoice_$order.pdf');
+      await file.writeAsBytes(bytes, flush: true);
+      if (mounted) _snack('تم حفظ ملف PDF في: ${file.path}');
+    } catch (e) {
+      if (mounted) _snack('فشل حفظ ملف PDF: $e', error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// زر تحديث القوائم: يستبدل سطور الفاتورة بأصناف من قائمة المطعم
+  /// المختار (أو مطعم آخر بقائمة) دون إصدار الفاتورة تلقائياً.
+  void _refreshFromMenus() {
+    final withMenu = _s.restaurants.where((r) => r.menu.isNotEmpty).toList();
+    if (withMenu.isEmpty) {
+      _snack('لا توجد قوائم مطاعم لتحديث الفاتورة منها.', error: true);
+      return;
+    }
+    var source = _restaurant;
+    if (source == null || source.menu.isEmpty) {
+      source = withMenu.first;
+    }
+    final rnd = DateTime.now().microsecondsSinceEpoch;
+    // بذرة بسيطة قابلة للتكرار داخل هذه الجلسة لتغيير الاختيارات كل مرة.
+    var state = rnd % 2147483647;
+    int nextInt(int max) {
+      state = (state * 1103515245 + 12345) % 2147483648;
+      return (state >> 8) % max;
+    }
+
+    final items = List<MenuItem>.from(source.menu)..shuffle();
+    final take = items.length < 5 ? items.length : 3 + nextInt(4); // 3..6
+    final picked = items.take(take).toList();
+    setState(() {
+      _restaurant = source;
+      _lines
+        ..clear()
+        ..addAll([
+          for (final item in picked)
+            InvoiceLine(
+              name: item.name,
+              price: item.price,
+              quantity: 1 + nextInt(2), // 1 أو 2
+            ),
+        ]);
+      _editingIndex = null;
+    });
+    _snack('تم تحديث القوائم من «${source.name}».');
   }
 
   @override
@@ -1164,24 +1364,49 @@ class _ManualInvoiceScreenState extends State<ManualInvoiceScreen> {
                     ),
                   ],
                 ),
-                ElevatedButton.icon(
-                  onPressed: _busy ? null : _print,
-                  icon: _busy
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.picture_as_pdf),
-                  label: Text(_busy ? 'جارٍ التوليد...' : 'إصدار الفاتورة PDF'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFC86414),
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 14,
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: _busy ? null : _refreshFromMenus,
+                      icon: const Icon(Icons.refresh),
+                      label: const Text('تحديث القوائم'),
                     ),
-                  ),
+                    const SizedBox(width: 8),
+                    ElevatedButton.icon(
+                      onPressed: _busy ? null : _print,
+                      icon: _busy
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.print),
+                      label: Text(_busy ? 'جارٍ التوليد...' : 'طباعة'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFFC86414),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 14,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    ElevatedButton.icon(
+                      onPressed: _busy ? null : _savePdf,
+                      icon: const Icon(Icons.save_alt),
+                      label: const Text('حفظ PDF'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.blueGrey.shade800,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 14,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),

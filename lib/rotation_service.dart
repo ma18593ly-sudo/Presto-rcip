@@ -9,6 +9,49 @@ enum ShiftType { day, night, rest }
 
 enum RestaurantRotationMode { sequential, balancedRandom }
 
+/// كم صنفاً مختلفاً في الفاتورة: رقم ثابت من 1 إلى 10، أو متوازن 4-6.
+enum ItemCountMode { fixed, balanced }
+
+/// الفرق الثلاثة في الروتيشن: كل فريق يبدأ من خانة مختلفة في الدورة
+/// 2 نهار / 2 ليل / 2 راحة، فيتبدلون بحرية (نهار، ليل، راحة...).
+enum RotationTeam { first, second, third }
+
+extension RotationTeamInfo on RotationTeam {
+  String get label {
+    switch (this) {
+      case RotationTeam.first:
+        return 'الفريق الأول';
+      case RotationTeam.second:
+        return 'الفريق الثاني';
+      case RotationTeam.third:
+        return 'الفريق الثالث';
+    }
+  }
+
+  /// الخانة المرجعية لكل فريق: الأول نهار 1، الثاني ليل 1، الثالث راحة 1.
+  int get anchorSlot {
+    switch (this) {
+      case RotationTeam.first:
+        return 0;
+      case RotationTeam.second:
+        return 2;
+      case RotationTeam.third:
+        return 4;
+    }
+  }
+
+  String get hint {
+    switch (this) {
+      case RotationTeam.first:
+        return 'يبدأ نهاراً';
+      case RotationTeam.second:
+        return 'يبدأ ليلاً';
+      case RotationTeam.third:
+        return 'يبدأ راحةً';
+    }
+  }
+}
+
 class RotationService {
   RotationService._();
 
@@ -125,6 +168,7 @@ class RotationService {
     required RestaurantRotationMode rotationMode,
     required bool includeDeliveryInBudget,
     required int maxDistinctItemsPerInvoice,
+    ItemCountMode itemCountMode = ItemCountMode.fixed,
     int seed = 202612,
   }) {
     final validRestaurants = restaurants
@@ -163,7 +207,10 @@ class RotationService {
             targetBudget,
             sourceMenu,
             rnd,
-            maxDistinctItemsPerInvoice.clamp(1, 8),
+            itemCountMode == ItemCountMode.balanced
+                ? 4 +
+                      rnd.nextInt(3) // متوازن: 4 أو 5 أو 6
+                : maxDistinctItemsPerInvoice.clamp(1, 10),
           ),
           restaurant: picked,
         ),
@@ -236,9 +283,13 @@ class RotationService {
     while (current < target && guard < 300) {
       guard++;
       final remaining = target - current;
-      final candidates = menu
-          .where((m) => max(1, m.price.round()) <= remaining)
-          .toList();
+      // الملء يزيد كميات الأصناف المختارة فقط، ولا يضيف صنفاً مختلفاً
+      // جديداً بعد بلوغ الحد الأقصى (1..10 أو متوازن 4..6).
+      final candidates = menu.where((m) {
+        if (max(1, m.price.round()) > remaining) return false;
+        if (counts.containsKey(m.name)) return true;
+        return counts.length < maxDistinct;
+      }).toList();
       if (candidates.isEmpty) break;
       final pick = candidates[rnd.nextInt(candidates.length)];
       counts[pick.name] = (counts[pick.name] ?? 0) + 1;

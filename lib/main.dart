@@ -158,6 +158,15 @@ class _RotationScreenState extends State<RotationScreen> {
   bool _customRange = false;
   late DateTime _rangeFrom;
   late DateTime _rangeTo;
+
+  /// المطاعم المشمولة في توليد الفترة/الشهر (بالاسم، محفوظة في الجلسة).
+  Set<String> _includedRestaurants = {};
+  bool _includedInit = false;
+
+  /// إعدادات الفاتورة الاستثنائية: مطعمها وتاريخها وقيمتها المستقلة.
+  RestaurantProfile? _extraRestaurant;
+  late DateTime _extraDate;
+  final _extraBudgetCtrl = TextEditingController(text: '70');
   List<GeneratedShiftInvoice> _invoices = const [];
   bool _busy = false;
 
@@ -171,6 +180,23 @@ class _RotationScreenState extends State<RotationScreen> {
     final now = DateTime.now();
     _rangeFrom = DateTime(now.year, now.month, 1);
     _rangeTo = DateTime(now.year, now.month, 26);
+    _extraDate = now;
+  }
+
+  /// المطاعم المشمولة في التوليد: كل المطاعم ذات القائمة ما لم يلغِ المستخدم.
+  List<RestaurantProfile> get _includedList {
+    if (!_includedInit) {
+      _includedRestaurants = {
+        for (final r in _s.restaurants)
+          if (r.menu.isNotEmpty) r.name,
+      };
+      _includedInit = true;
+    }
+    return _s.restaurants
+        .where(
+          (r) => _includedRestaurants.contains(r.name) && r.menu.isNotEmpty,
+        )
+        .toList();
   }
 
   @override
@@ -179,6 +205,7 @@ class _RotationScreenState extends State<RotationScreen> {
     _deliveryCtrl.dispose();
     _customerCtrl.dispose();
     _phoneCtrl.dispose();
+    _extraBudgetCtrl.dispose();
     super.dispose();
   }
 
@@ -219,7 +246,7 @@ class _RotationScreenState extends State<RotationScreen> {
         nightDays: days,
         budgetAmount: budget,
         deliveryFee: delivery,
-        restaurants: _s.restaurants,
+        restaurants: _includedList.isEmpty ? _s.restaurants : _includedList,
         rotationMode: _mode,
         includeDeliveryInBudget: _includeDelivery,
         maxDistinctItemsPerInvoice: _maxDistinct,
@@ -292,20 +319,43 @@ class _RotationScreenState extends State<RotationScreen> {
   }
 
   void _addExtra(bool dayShift) {
+    final chosen = _extraRestaurant;
     final withMenu = _s.restaurants.where((r) => r.menu.isNotEmpty).toList();
-    if (withMenu.isEmpty) {
+    final restaurant = (chosen != null && chosen.menu.isNotEmpty)
+        ? chosen
+        : (withMenu.isEmpty ? null : withMenu.first);
+    if (restaurant == null) {
       _snack('لا يوجد مطعم بقائمة للفاتورة الاستثنائية.', error: true);
       return;
     }
-    final budget = double.tryParse(_budgetCtrl.text.trim()) ?? 0;
     final delivery = double.tryParse(_deliveryCtrl.text.trim()) ?? 0;
-    final perInvoice = _nightDays.isEmpty ? budget : budget / _nightDays.length;
+    // قيمة الاستثنائية مستقلة إن كتبها المستخدم، وإلا نفس قيمة الليلة الحالية.
+    final typed = double.tryParse(_extraBudgetCtrl.text.trim());
+    final budget = double.tryParse(_budgetCtrl.text.trim()) ?? 0;
+    final double nightValue;
+    switch (_budgetMode) {
+      case BudgetMode.perInvoice:
+        nightValue = budget;
+        break;
+      case BudgetMode.periodTotal:
+        nightValue = _nightDays.isEmpty ? budget : budget / _nightDays.length;
+        break;
+      case BudgetMode.perPerson:
+        nightValue = budget * _persons;
+        break;
+    }
+    final itemsBudget = typed != null && typed > 0
+        ? typed
+        : (_includeDelivery ? nightValue - delivery : nightValue);
     final extra = RotationService.buildExtraInvoice(
-      date: DateTime.now(),
-      targetItemsBudget: perInvoice,
+      date: _extraDate,
+      targetItemsBudget: itemsBudget,
       deliveryFee: delivery,
-      restaurant: withMenu.first,
+      restaurant: restaurant,
       isDayShift: dayShift,
+      maxDistinctItems: _itemCountMode == ItemCountMode.balanced
+          ? 5
+          : _maxDistinct,
     );
     setState(() => _invoices = [..._invoices, extra]);
     _snack(
@@ -676,6 +726,101 @@ class _RotationScreenState extends State<RotationScreen> {
                       ],
                     ),
                   ],
+                  const SizedBox(height: 12),
+                  const Text(
+                    'المطاعم المشمولة في توليد الشهر/الفترة:',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 4),
+                  for (final r in _s.restaurants.where(
+                    (x) => x.menu.isNotEmpty,
+                  ))
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      title: Text(r.name),
+                      subtitle: Text('${r.menu.length} صنف في القائمة'),
+                      value: _includedList.any((x) => x.name == r.name),
+                      onChanged: (v) => setState(() {
+                        if (v == true) {
+                          _includedRestaurants.add(r.name);
+                        } else {
+                          _includedRestaurants.remove(r.name);
+                        }
+                      }),
+                    ),
+                  Text(
+                    'المشمولة الآن: ${_includedList.length} مطعم'
+                    '${_includedList.isEmpty ? ' — سيُستخدم الكل احتياطياً' : ''}',
+                    style: TextStyle(color: Colors.grey.shade700, fontSize: 12),
+                  ),
+                  const SizedBox(height: 12),
+                  const Divider(),
+                  const Text(
+                    'الفاتورة الاستثنائية (نهار/ليل):',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 8),
+                  DropdownButtonFormField<RestaurantProfile>(
+                    value: _extraRestaurant,
+                    decoration: const InputDecoration(
+                      labelText: 'مطعم الاستثنائية',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                    items: [
+                      const DropdownMenuItem<RestaurantProfile>(
+                        value: null,
+                        child: Text('أول مطعم مشمول (افتراضي)'),
+                      ),
+                      for (final r in _s.restaurants.where(
+                        (x) => x.menu.isNotEmpty,
+                      ))
+                        DropdownMenuItem(value: r, child: Text(r.name)),
+                    ],
+                    onChanged: (v) => setState(() => _extraRestaurant = v),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () async {
+                            final picked = await showDatePicker(
+                              context: context,
+                              initialDate: _extraDate,
+                              firstDate: DateTime(2000),
+                              lastDate: DateTime(2100),
+                            );
+                            if (picked != null && mounted) {
+                              setState(() => _extraDate = picked);
+                            }
+                          },
+                          icon: const Icon(Icons.calendar_today_outlined),
+                          label: Text('التاريخ: ${_fmtDate(_extraDate)}'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: TextField(
+                          controller: _extraBudgetCtrl,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          decoration: const InputDecoration(
+                            labelText: 'قيمة الاستثنائية (د.ل)',
+                            border: OutlineInputBorder(),
+                            isDense: true,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'اترك القيمة فارغة لتأخذ قيمة الليلة الحالية من إعدادات الميزانية أعلاه.',
+                    style: TextStyle(color: Colors.grey.shade700, fontSize: 12),
+                  ),
                   const SizedBox(height: 10),
                   ElevatedButton.icon(
                     onPressed: _generate,

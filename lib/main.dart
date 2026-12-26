@@ -2,8 +2,6 @@
 /// PDF invoices. One clean UI wiring the models, the rotation engine
 /// and the PDF generator together.
 
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:printing/printing.dart';

@@ -41,6 +41,10 @@ class AppState {
   String customerPhone = '0912345678';
   TeamsConfig teams = TeamsConfig.defaults();
 
+  /// مجموعات المطاعم المحفوظة باسمها، والاختيار الحالي المشمول في التوليد.
+  List<RestaurantGroup> groups = [];
+  List<String> includedIds = [];
+
   /// الفريق المختار حالياً (للموافق/التوافق مع أي كود قديم).
   TeamConfig get team => teams.selected;
   bool loaded = false;
@@ -51,6 +55,8 @@ class AppState {
     customerName = customer['name'] ?? customerName;
     customerPhone = customer['phone'] ?? customerPhone;
     teams = await StorageService.loadTeams();
+    groups = await StorageService.loadGroups();
+    includedIds = await StorageService.loadIncludedIds();
     loaded = true;
   }
 
@@ -59,6 +65,8 @@ class AppState {
     await StorageService.saveRestaurants(restaurants);
     await StorageService.saveCustomer(customerName, customerPhone);
     await StorageService.saveTeams(teams);
+    await StorageService.saveGroups(groups);
+    await StorageService.saveIncludedIds(includedIds);
   }
 }
 

@@ -2,10 +2,7 @@
 /// PDF invoices. One clean UI wiring the models, the rotation engine
 /// and the PDF generator together.
 
-import 'dart:io';
 import 'dart:typed_data';
-
-import 'package:path_provider/path_provider.dart';
 
 import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
@@ -249,20 +246,15 @@ class _RotationScreenState extends State<RotationScreen> {
     }
   }
 
-  /// زر حفظ PDF وحده: يكتب الملف في الجهاز ويعرض مكانه، بلا طباعة.
+  /// زر حفظ PDF وحده: يفتح مشاركة الملف مباشرة (تفتحه/ترسله/تحفظه)، بلا طباعة.
   Future<void> _saveBatchPdf() async {
     if (_invoices.isEmpty) return;
     setState(() => _busy = true);
     try {
       final bytes = await _buildBatchBytes();
-      final dir = await getApplicationDocumentsDirectory();
-      final file = File('${dir.path}/$_batchFileName');
-      await file.writeAsBytes(bytes, flush: true);
-      if (mounted) {
-        _snack('تم حفظ ملف PDF في: ${file.path}');
-      }
+      await Printing.sharePdf(bytes: bytes, filename: _batchFileName);
     } catch (e) {
-      if (mounted) _snack('فشل حفظ ملف PDF: $e', error: true);
+      if (mounted) _snack('فشل فتح مشاركة ملف PDF: $e', error: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -608,7 +600,7 @@ class _RotationScreenState extends State<RotationScreen> {
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         : const Icon(Icons.save_alt),
-                    label: Text(_busy ? 'جارٍ الحفظ...' : 'حفظ PDF'),
+                    label: Text(_busy ? 'جارٍ التجهيز...' : 'حفظ / مشاركة PDF'),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.blueGrey.shade800,
                       foregroundColor: Colors.white,
@@ -1048,7 +1040,7 @@ class _ManualInvoiceScreenState extends State<ManualInvoiceScreen> {
     );
   }
 
-  /// زر حفظ PDF وحده: يكتب الملف في الجهاز ويعرض مكانه، بلا طباعة.
+  /// زر حفظ PDF وحده: يفتح مشاركة الملف مباشرة (تفتحه/ترسله/تحفظه)، بلا طباعة.
   Future<void> _savePdf() async {
     if (_lines.isEmpty) {
       _snack('أضف صنفاً واحداً على الأقل.', error: true);
@@ -1057,15 +1049,12 @@ class _ManualInvoiceScreenState extends State<ManualInvoiceScreen> {
     setState(() => _busy = true);
     try {
       final bytes = await _buildBytes();
-      final dir = await getApplicationDocumentsDirectory();
       final order = _orderCtrl.text.trim().isEmpty
           ? '1234'
           : _orderCtrl.text.trim();
-      final file = File('${dir.path}/invoice_$order.pdf');
-      await file.writeAsBytes(bytes, flush: true);
-      if (mounted) _snack('تم حفظ ملف PDF في: ${file.path}');
+      await Printing.sharePdf(bytes: bytes, filename: 'invoice_$order.pdf');
     } catch (e) {
-      if (mounted) _snack('فشل حفظ ملف PDF: $e', error: true);
+      if (mounted) _snack('فشل فتح مشاركة ملف PDF: $e', error: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -1381,7 +1370,7 @@ class _ManualInvoiceScreenState extends State<ManualInvoiceScreen> {
                     ElevatedButton.icon(
                       onPressed: _busy ? null : _savePdf,
                       icon: const Icon(Icons.save_alt),
-                      label: const Text('حفظ PDF'),
+                      label: const Text('حفظ / مشاركة PDF'),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.blueGrey.shade800,
                         foregroundColor: Colors.white,

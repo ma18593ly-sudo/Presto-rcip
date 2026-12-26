@@ -13,7 +13,6 @@ dependencies:
   printing: ^5.13.4
   # مثبّتة على 2.3.2: النسخ الأحدث تحتاج Kotlin أحدث من قالب Flutter 3.24.
   shared_preferences: 2.3.2
-  path_provider: ^2.1.4
 
 dev_dependencies:
   flutter_test:
